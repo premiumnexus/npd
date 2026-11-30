@@ -1,0 +1,33 @@
+{% load static %}
+<section class="panel padded process-pictures" aria-labelledby="process-pictures-title">
+  <div class="process-pictures-heading">
+    <h2 id="process-pictures-title">Бүтээгдэхүүний зураг</h2>
+    <small>JPEG, PNG, WebP, GIF · 10 MB хүртэл</small>
+  </div>
+  <div class="process-picture-grid">
+    {% for picture in pictures %}
+    <figure class="process-picture-card">
+      <a class="process-picture-preview" href="{% url 'process_picture' picture.pk %}" target="_blank" rel="noopener" aria-label="{{ picture.original_filename }} — томоор харах">
+        <img src="{% url 'process_picture' picture.pk %}?thumbnail=1" alt="{{ picture.original_filename }}" loading="lazy" width="320" height="220">
+      </a>
+      <figcaption title="{{ picture.original_filename }}">{{ picture.original_filename }}</figcaption>
+      {% if editable %}
+      <form method="post">{% csrf_token %}<input type="hidden" name="picture_id" value="{{ picture.pk }}"><button class="link" name="action" value="picture_remove" aria-label="{{ picture.original_filename }} — хасах">Хасах</button></form>
+      {% endif %}
+    </figure>
+    {% empty %}
+      {% if not editable %}<p class="muted">Зураг оруулаагүй байна.</p>{% endif %}
+    {% endfor %}
+    {% if editable %}
+    <form method="post" enctype="multipart/form-data" class="process-picture-add" data-picture-upload>
+      {% csrf_token %}
+      <label for="{{ picture_form.picture.id_for_label }}">＋ Зураг нэмэх</label>
+      <img data-picture-preview hidden alt="Сонгосон зургийн урьдчилсан харагдац" width="320" height="220">
+      {{ picture_form.picture }}
+      {{ picture_form.picture.errors }}
+      <button class="secondary" name="action" value="picture_upload">Зураг хадгалах</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+<script src="{% static 'process-pictures.js' %}?v=1" defer></script>

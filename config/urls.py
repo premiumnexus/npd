@@ -15,3 +15,4 @@ urlpatterns += [path('gate1/files/<int:pk>/',views.download_gate1_file,name='dow
 urlpatterns += [path('gate2/files/<int:pk>/',views.download_gate2_file,name='download_gate2_file')]
 urlpatterns += [path('gate3/files/<int:pk>/',views.download_gate3_file,name='download_gate3_file')]
 urlpatterns += [path('api/dropdown-options/',add_dropdown_option,name='add_dropdown_option')]
+urlpatterns += [path('pictures/<int:pk>/',views.process_picture,name='process_picture')]

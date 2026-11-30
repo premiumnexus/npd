@@ -119,7 +119,7 @@ class Food(models.Model):
     category = models.CharField(max_length=80,default='Ready meal')
     brief = models.TextField(blank=True)
     stage = models.CharField(max_length=20,choices=STAGES,default='gate0')
-    review_status = models.CharField('Хяналтын төлөв',max_length=20,default='draft',choices=[('draft','Бэлтгэж байна'),('qa','QA зөвшөөрөл хүлээж байна'),('manager','Fresh Food Manager хүлээж байна'),('director','Merchandising Director хүлээж байна')])
+    review_status = models.CharField('Хяналтын төлөв',max_length=20,default='draft',choices=[('draft','Бэлтгэж байна'),('qa','Гурван үүргийн зөвшөөрөл хүлээж байна'),('manager','Гурван үүргийн зөвшөөрөл хүлээж байна'),('director','Гурван үүргийн зөвшөөрөл хүлээж байна')])
     completed = models.BooleanField('Хөгжүүлэлт дууссан',default=False)
     gate0_submitted_at=models.DateTimeField('Gate 0 анх илгээсэн',null=True,blank=True)
     recipe_version=models.PositiveIntegerField('Жорын хувилбар',null=True,blank=True,validators=[MinValueValidator(1)])
@@ -148,7 +148,7 @@ class Food(models.Model):
     def role(self): return ROLES.get(self.stage,'Category Manager (MD)')
     @property
     def role_label(self):
-        return self.role
+        return 'All users · Three approvals required'
     def __str__(self): return self.name
 
 class LaunchDecision(models.Model):
@@ -380,3 +380,27 @@ from .gate_models import (
     Gate0ImprovementReason, Gate0Daypart, Gate0Allergen, Gate0HighRiskInput,
     Gate3LessonTag, Gate0Evidence, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation, Gate1Material, Gate1Trial,
 )
+
+
+class GateApproval(models.Model):
+    food = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='gate_approvals')
+    stage = models.CharField(max_length=20,choices=STAGES)
+    role = models.CharField(max_length=80)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True)
+    approved_at = models.DateTimeField(auto_now_add=True)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['food','stage','role'],name='unique_gate_approval_role')]
+
+
+class ProcessPicture(models.Model):
+    food = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='pictures')
+    image = models.FileField(upload_to=activity_upload_path)
+    thumbnail = models.FileField(upload_to=activity_upload_path)
+    original_filename = models.CharField(max_length=255)
+    uploader = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['uploaded_at', 'pk']

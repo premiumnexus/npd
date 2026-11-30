@@ -23,7 +23,7 @@ def duration(start,end):
     return ' '.join(parts) or '1 минутаас бага'
 
 def gate_timing(food,now=None):
-    from .models import STAGES,GateAccess
+    from .models import STAGES
     now=now or timezone.now()
     events=list(food.gate_transitions.select_related('actor').all())
     rows={key:{'key':key,'label':label,'visits':[]} for key,label in STAGES}
@@ -64,6 +64,7 @@ def gate_timing(food,now=None):
         row['upcoming']=not row['visits'] and food.stage in keys and keys.index(key)>keys.index(food.stage)
     current=rows.get(food.stage,{})
     step_started=last.occurred_at if state_matches and last.to_review==food.review_status and not food.completed else None
-    permission={'draft':'can_submit','qa':'can_qa_accept','manager':'can_manager_decide','director':'can_director_decide'}.get(food.review_status)
-    responsible=list(GateAccess.objects.filter(stage=food.stage,**{permission:True}).values_list('group__name',flat=True)) if permission and not food.completed else []
+    from .workflow import approval_status
+    responsible=([row['role'] for row in approval_status(food) if not row['approved']]
+                 if not food.completed and food.review_status!='draft' else ['All signed-in users'] if not food.completed else [])
     return {'gates':list(rows.values()),'events':list(reversed(events)),'current':current,'step_started':step_started,'step_elapsed':duration(step_started,now),'responsible':responsible}

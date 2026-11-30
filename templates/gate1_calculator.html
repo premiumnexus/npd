@@ -27,7 +27,7 @@
     <p hidden>Amber босго: {{ gate1form.initial.amber_band }}% · Green ≤ 0% · Amber ≤ босго · Red &gt; босго</p>
     <p>{% if gate2_cost_layout %}2.6 COGS: {% gate_widget gate2form.cogs_status %}{% elif recipe_layout %}1.9 · COGS төлөв (Ногоон / Шар / Улаан): {% gate_widget gate1form.cogs_status %}{% else %}COGS төлөв: <strong data-recipe-status data-cogs-status="{{ gate1form.initial.cogs_status }}" role="status" aria-live="polite">{{ gate1form.initial.cogs_status|cogs_status_label }}</strong>{% endif %}</p>
     <p hidden>Merchandising Director руу шилжүүлэх: <strong data-recipe-director>{{ gate1form.initial.send_to_director|default:'—' }}</strong></p>
-    <small>Red үед Fresh Food Manager зөвшөөрсний дараа Merchandising Director шийдвэрлэнэ. Өөрчлөлтөө хадгалсны дараа баталгаажуулна.</small>
+    <small>Every gate requires approval from NPD Product Manager, Fresh Food Manager and Merchandising Director.</small>
   </div>
   {% if recipe_layout %}
     {% include 'gate0_fields.html' with form=gate1form fields=gate1form.manual_cost_fields form_id='gate1-brief-form' hide_form_messages=True %}

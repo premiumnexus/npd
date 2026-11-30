@@ -42,12 +42,8 @@ def validate_launch_decision(food):
     return LaunchDecisionForm(data,food=food)
 
 def can_edit_checkpoint(user,food,day,now=None):
-    from .models import GateAccess
-    from .workflow import SCIENCE,PLANNING,QA
-    if day not in [7,14] or food.stage!='launch' or food.completed or food.review_status!='draft': return False
-    if user.is_superuser: return True
-    roles=[SCIENCE,PLANNING,QA]
-    return GateAccess.objects.filter(group__user=user,group__name__in=roles,stage='launch',can_edit=True).exists()
+    return bool(user.is_authenticated and day in (7,14) and food.stage=='launch' and not food.completed)
+
 
 REPORT_SLOTS={
     7:('L7F8','report','Чанарын шалгалтын тайлан, зураг (файл)'),
@@ -79,9 +75,8 @@ def writeoff_status(actual,target):
 
 class CheckpointForm(forms.Form):
     def __init__(self,*args,day,food=None,user=None,now=None,submission=False,**kwargs):
-        from .models import LaunchCheckpoint,GateAccess
+        from .models import LaunchCheckpoint
         from .gate2 import initial_brief,Gate2Form
-        from .workflow import SCIENCE,PLANNING,QA
         if day not in [7,14]: raise ValueError('Only Day 7 and Day 14 checkpoints accept entries.')
         kwargs.setdefault('auto_id','id_day%s_%%s'%day)
         saved=LaunchCheckpoint.objects.filter(development=food,day=day).first() if food else None
@@ -108,9 +103,9 @@ class CheckpointForm(forms.Form):
         self.day=day
         self.food=food
         editable=bool(user and food and can_edit_checkpoint(user,food,day,now))
-        science=editable and (user.is_superuser or GateAccess.objects.filter(group__user=user,group__name=SCIENCE,stage='launch',can_edit=True).exists())
-        planning=editable and (user.is_superuser or GateAccess.objects.filter(group__user=user,group__name=PLANNING,stage='launch',can_edit=True).exists())
-        qa=editable and (user.is_superuser or GateAccess.objects.filter(group__user=user,group__name=QA,stage='launch',can_edit=True).exists())
+        science=editable
+        planning=editable
+        qa=editable
         self.fields['checked_date']=forms.DateField(label='Шалгасан огноо',required=False,disabled=not science,widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
         self.fields['sample_weight_g']=forms.DecimalField(label='Дээжийн жин (г)',required=False,disabled=not science,min_value=0,max_digits=14,decimal_places=3)
         self.fields['sample_result']=forms.ChoiceField(label='Дээжийн үр дүн',required=False,disabled=not science,choices=[('','---------'),('within','Хязгаарт багтсан'),('conditional','Нөхцөлтэй'),('outside','Хязгаараас гарсан')])
@@ -139,7 +134,7 @@ class CheckpointForm(forms.Form):
         for index,key in enumerate(keys,1): self.fields[key].gate_number='%s.%s'%(1 if day==7 else 2,index)
         for key in ('checked_date','sample_weight_g','sample_result','complaints_count'):
             self.fields[key].gate_required=True
-            self.fields[key].required=submission or not self.fields[key].disabled
+            self.fields[key].required=submission
         self.fields['sample_weight_g'].responsible_role='Хүнсний технологич'
         for key in ('actual_writeoff_percent','promotion_period'): self.fields[key].responsible_role='FF төлөвлөлт'
         if submission:

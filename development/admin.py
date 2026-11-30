@@ -4,7 +4,7 @@ from django import forms
 from django.contrib import admin
 from django.utils import timezone
 from django.utils.html import format_html
-from .models import Food, Supplier, Ingredient, RecipeLine, Activity, GateAccess, Gate0, Gate1, Gate2, Gate3, Gate0Option, PackagingType, COGSComparisonPolicy, LaunchCheckpoint, GateTransition
+from .models import Food, Supplier, Ingredient, RecipeLine, Activity, Gate0, Gate1, Gate2, Gate3, Gate0Option, PackagingType, COGSComparisonPolicy, LaunchCheckpoint, GateTransition
 from .forms import LABELS
 from .models import TargetCostingSettings
 from .models import SharedDropdownOption
@@ -84,7 +84,21 @@ for model,singular,plural in [
             'unit_price':'Хадгалсан нэгжийн үнэ','actor':'Хэрэглэгч',
             'text':'Тэмдэглэл','created':'Үүсгэсэн огноо',
         }.get(field.name,field.verbose_name))
-admin.site.register([Food,Supplier,Ingredient,RecipeLine,Activity])
+@admin.register(Food)
+class FoodAdmin(admin.ModelAdmin):
+    readonly_fields = ['stage', 'review_status', 'completed']
+
+    def has_add_permission(self, request):
+        return False
+
+    def save_model(self, request, obj, form, change):
+        Food.objects.select_for_update().get(pk=obj.pk)
+        super().save_model(request, obj, form, change)
+        from .workflow import invalidate_approvals
+        invalidate_approvals(obj)
+
+
+admin.site.register([Supplier,Ingredient,RecipeLine,Activity])
 
 
 class OrderedGateInline(admin.TabularInline):
@@ -157,7 +171,10 @@ class GateRecordAdmin(admin.ModelAdmin):
         return ['development'] if obj is not None else []
 
     def save_model(self, request, obj, form, change):
+        development = Food.objects.select_for_update().get(pk=obj.development_id)
         super().save_model(request, obj, form, change)
+        from .workflow import invalidate_approvals
+        invalidate_approvals(development)
         GateDataArchive.objects.filter(
             gate=obj._meta.model_name, development_id=obj.development_id,
             reviewed_at__isnull=True,
@@ -320,11 +337,6 @@ class SharedDropdownOptionAdmin(admin.ModelAdmin):
         return False
 
 
-@admin.register(GateAccess)
-class GateAccessAdmin(admin.ModelAdmin):
-    list_display = ['group','stage','can_edit','can_submit','can_qa_accept','can_manager_decide','can_director_decide']
-    list_filter = ['stage','group']
-    list_editable = ['can_edit','can_submit','can_qa_accept','can_manager_decide','can_director_decide']
 admin.site.site_header = 'CU Food удирдлагын самбар'
 admin.site.site_title = 'CU Food удирдлага'
 admin.site.index_title = 'Бүртгэл ба тохиргоо'

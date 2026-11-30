@@ -2,12 +2,23 @@
 
 A Django application for CU food development, recipe costing, gate approvals and post-launch checks. The interface uses Mongolian labels, MNT amounts and the Asia/Ulaanbaatar time zone.
 
+## Editing and gate approvals
+
+The detail page opens with a product picture gallery in place of the duplicate responsibility sequence. Users can add pictures, view small thumbnails, open full-size images, and remove pictures. JPEG, PNG, WebP and GIF uploads are validated from their contents (10 MB and 25 million pixels maximum) and saved as normalized PNG images with separate thumbnails. Pictures remain with the development across gates. Picture changes follow the existing editing and approval reset rules; image viewing requires sign-in.
+
+Every signed-in user can create a process and edit, add fields, upload files, and save at any active gate, including during review. Launch checkpoint fields and ingredient/supplier additions are also open to everyone. Calculated fields, historical gates, and completed processes retain their existing read-only behavior.
+
+Anyone can submit a gate for review. Advancing requires separate approvals from **NPD Product Manager**, **Fresh Food Manager**, and **Merchandising Director**, in any order. This applies to every stage, including Launch GO and Gate 3 completion. Assign those exact groups to the responsible users through Django's user administration. The migration creates the groups; it does not grant approval rights to existing Product Developer users or administrators automatically. A user assigned multiple approval roles must explicitly approve each role separately.
+
+Saving gate data during review clears approvals for that gate. Returning for changes also clears approvals. Existing in-progress reviews require all three fresh approvals. Legacy per-gate access rows no longer control access and are removed from the administration interface.
+
 ## Run locally
 
 The local demo uses SQLite and the pinned dependencies in `requirements-local.txt`. Detail-page reads do not hold a transaction. Detail-page writes acquire SQLite's writer reservation before reading form state (`BEGIN IMMEDIATE`), with a 30-second busy timeout, so concurrent saves wait instead of failing a deferred read-to-write upgrade. PostgreSQL retains the normal atomic transaction and row-lock behavior.
 
 ```powershell
-python -m pip install -r requirements-local.txt
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements-local.txt
 .\start-demo.ps1
 ```
 
@@ -65,19 +76,17 @@ The database readiness check follows [Docker's Compose startup guidance](https:/
 
 ## Workflow and access
 
-| Stage | Purpose | Default submitter | Review path |
+| Stage | Purpose | Submitter | Required approvals |
 | --- | --- | --- | --- |
-| Gate 0 | Idea, product brief, target costing and launch targets | Category Manager (MD) | Fresh Food Manager; director if escalated |
-| Gate 1 | Concept, tasting, recipe and feasibility | NPD / Product Developer | Fresh Food Manager; director if escalated or COGS is Red |
-| Gate 2 | Production and launch readiness | NPD / Product Developer | QA acceptance, Fresh Food Manager, Merchandising Director |
-| Launch GO | Day 7 and Day 14 quality and APSD checks | FF Planning | Gate 3 opens at launch +45 days |
-| Gate 3 | Day-45 performance review and lessons | Category Manager (MD) | Fresh Food Manager, Merchandising Director; final completion |
+| Gate 0 | Idea, product brief and target costing | Any signed-in user | All three approval roles |
+| Gate 1 | Concept, tasting, recipe and feasibility | Any signed-in user | All three approval roles |
+| Gate 2 | Production and launch readiness | Any signed-in user | All three approval roles |
+| Launch GO | Day 7 and Day 14 quality and APSD checks | Any signed-in user | All three approval roles |
+| Gate 3 | Performance review and lessons | Any signed-in user | All three approval roles; completes the development |
 
-The ten official role groups and their initial gate access are created by migrations. Configure editing, submission and decision rights through Gate Access in Django admin, and assign users to the appropriate groups. Model permissions control admin access; gate access controls the application workflow. Ownership alone does not grant editing rights.
+The three approval roles are NPD Product Manager, Fresh Food Manager and Merchandising Director. Editing remains available during review; saving changes clears the current approvals. Only these approvers can return a submitted gate for changes, with a reason. Completed developments and other-gate views remain read-only. Administrator status does not bypass the three required role approvals.
 
-Current-gate inputs are editable in draft by authorized users. Submission locks them until returned for corrections. Reviewers return to the same gate's draft; authorized draft submitters can return to the previous gate. Returns and escalations require a reason. Completed developments and other-gate views are read-only. Superusers follow the approval sequence and Launch time restrictions.
-
-Authenticated users can browse developments, comment and download files. Uploading requires the relevant gate or checkpoint edit rights. Purchasing / Supply Chain and superusers can create suppliers and ingredients.
+Authenticated users can browse developments, comment, download and upload files, and create suppliers and ingredients. Django administration permissions remain separate from process editing.
 
 ## Gate inputs and costing
 
@@ -153,15 +162,15 @@ Gate 2 production fields 1.1–1.10 are required, marked with a red asterisk: dr
 
 ## Launch GO and Gate 3
 
-Launch GO's Day 7 and Day 14 checklists are editable immediately, even when the launch timestamp is missing or in the future. Food Science edits check date, sample result and Day 7 sample weight; FF Planning edits actual APSD and Day 7 write-off/promotion fields; QA edits complaints on either day. Each role also requires Launch edit permission. Launch timestamps remain historical information and are retained across returns and re-entry.
+Launch GO's Day 7 and Day 14 checklists are editable immediately by every signed-in user, including during review, even when the launch timestamp is missing or in the future. Launch timestamps remain historical information and are retained across re-entry.
 
-Day 7 contains fields 1.1–1.11 with the subtitle Төлөвлөгөөний дагуу эхэлж байна уу? Day 14 contains the same fields numbered 2.1–2.11 inside its own section. Check date (.1), sample weight in grams (.2), sample result (.3: Тэнцсэн / Засвартай / Тэнцээгүй) and complaint count (.9) are required for their responsible team's save and before advancing to Gate 3. Reason/action (.4) is required only for Тэнцээгүй and optional for Засвартай. Actual APSD (.5), read-only target APSD (.6), calculated achievement (.7), actual write-off/status (.8), promotion-period check (.10) and quality report/photo history (.11) complete each section. Write-off status compares against Gate 2 7.2: Green at or below target, Red above, Pending if either value is missing. Each day stores its own values and retains its existing L7F8 or L14F10 file history.
+Day 7 contains fields 1.1–1.11 with the subtitle Төлөвлөгөөний дагуу эхэлж байна уу? Day 14 contains the same fields numbered 2.1–2.11 inside its own section. Check date (.1), sample weight in grams (.2), sample result (.3: Тэнцсэн / Засвартай / Тэнцээгүй) and complaint count (.9) are required before submission or approval; partial draft saves are allowed. Reason/action (.4) is required only for Тэнцээгүй and optional for Засвартай. Actual APSD (.5), read-only target APSD (.6), calculated achievement (.7), actual write-off/status (.8), promotion-period check (.10) and quality report/photo history (.11) complete each section. Write-off status compares against Gate 2 7.2: Green at or below target, Red above, Pending if either value is missing. Each day stores its own values and retains its existing L7F8 or L14F10 file history.
 
 Target APSD is read-only from Gate 2 section 7.1. Achievement is actual APSD / target APSD * 100: Green at 100% or above, Amber from 80% to below 100%, and Red below 80%. Missing or zero targets produce no percentage. Each day has one report/photo slot with upload history. Gate 2 quality standards remain available as reference documents.
 
-Launch GO's Шийдвэр section follows the Day 14 checklist, with the subtitle Яаж үргэлжлүүлэх вэ? Decision 3.1 is required (Үргэлжлүүлэх / Засах / Зогсоох). Optional action rows 3.2 store what, who and a date; rows can be added, edited and removed, and each entered row must be complete. The decision must be saved before advancing to Gate 3. Saving a decision records it without automatically changing the stage. Launch editors may save it; historical, completed and review-state views remain read-only.
+Launch GO's Шийдвэр section follows the Day 14 checklist, with the subtitle Яаж үргэлжлүүлэх вэ? Decision 3.1 is required (Үргэлжлүүлэх / Засах / Зогсоох). Optional action rows 3.2 store what, who and a date; rows can be added, edited and removed, and each entered row must be complete. The decision must be saved before advancing to Gate 3. Saving a decision records it without automatically changing the stage. Every signed-in user may save it during preparation or review; historical and completed views remain read-only.
 
-FF Planning can move Launch GO to Gate 3 through the usual submission button after completing required fields, without waiting for elapsed days. Gate 3 has no 45-day time lock: editing, files and review actions follow the existing role permissions and review state. Visiting the dashboard or detail page never advances the stage automatically. The retired `open_due_gate3` command is a harmless no-op for compatibility with existing scheduled calls.
+Anyone can submit Launch GO for review after completing required fields, without waiting for elapsed days. All three role approvals are required to enter Gate 3. Gate 3 also requires all three approvals for completion. Visiting the dashboard or detail page never advances the stage automatically. The retired `open_due_gate3` command is a harmless no-op for compatibility with existing scheduled calls.
 
 Gate 3 opens with the Хугацаа section and subtitle Төлөвлөсөн хугацаандаа гарсан уу? Fields 1.1–1.4 show the planned date from Gate 0 1.6, actual launch date from Gate 2 5.1, calculated late days (zero for early/on-time launches) and the delay reason from Gate 2 5.4. These source and calculated fields are read-only; posted overrides are ignored.
 

@@ -9,7 +9,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from .models import Food, Supplier, Ingredient, RecipeLine, Activity, Gate0File, Gate1File, Gate2File, Gate3File, STAGES
-from .workflow import context as gate_context, transition, GateAccessQuery, CATEGORY, PURCHASING
+from .workflow import context as gate_context, transition, GateAccessQuery, CATEGORY, PURCHASING, invalidate_approvals
 from .forms import SupplierForm, IngredientForm, Gate1LineForm, Gate1PackagingForm
 from .gate0 import Gate0Form, initial_brief, save_brief, FILE_SLOTS, file_slots, save_slot_file
 from .gate1 import Gate1Form, initial_brief as initial_gate1, save_brief as save_gate1, FILE_SLOTS as GATE1_FILE_SLOTS, file_slots as gate1_file_slots, save_slot_file as save_gate1_file
@@ -17,12 +17,13 @@ from .gate2 import Gate2Form, initial_brief as initial_gate2, save_brief as save
 from .gate3 import Gate3Form, initial_brief as initial_gate3, save_brief as save_gate3, FILE_SLOTS as GATE3_FILE_SLOTS, file_slots as gate3_file_slots, save_slot_file as save_gate3_file
 from .gate3_typed import ROOT_CAUSES,LESSON_TAGS
 from .timing import record_transition,gate_timing
-from .role_progress import role_progress
+from .pictures import ProcessPictureForm
+from .models import ProcessPicture
 from .db import write_transaction
 from .launch import checkpoint_cards,can_edit_checkpoint,checkpoint_slots,CheckpointForm,save_checkpoint,LaunchDecisionForm,save_launch_decision
 
 def allowed(user, role):
-    return user.is_superuser or user.groups.filter(name=role).exists()
+    return user.is_authenticated
 
 @login_required
 def lessons(request):
@@ -96,6 +97,7 @@ def detail(request,pk):
         if not viewing_current:
             rights={key:False for key in rights}
         editable = rights['editable']
+        picture_form = ProcessPictureForm()
         ingredient_form = Gate1LineForm(stage=view_stage)
         packaging_form = Gate1PackagingForm(instance=food)
         gate0form = Gate0Form(initial=initial_brief(food),food=food)
@@ -120,10 +122,27 @@ def detail(request,pk):
                         card['form']=checkpoint_error['form']
                         for upload in card['upload_fields']:
                             upload['field']=card['form'][upload['field'].name]
-            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'role_progress':role_progress(food),'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,**rights})
+            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'pictures':food.pictures.all(),'picture_form':picture_form,'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,**rights})
         if request.method == 'POST':
             action = request.POST.get('action')
-            if action == 'slot_upload':
+            if action == 'picture_upload':
+                if not editable: return HttpResponseForbidden('Энэ үе шатыг засах эрх шаардлагатай.')
+                picture_form = ProcessPictureForm(request.POST, request.FILES)
+                if not picture_form.is_valid(): return render_page()
+                picture = ProcessPicture.objects.create(
+                    food=food, uploader=request.user,
+                    original_filename=picture_form.cleaned_data['picture'].name[:255],
+                    image=picture_form.image_content, thumbnail=picture_form.thumbnail_content,
+                )
+                Activity.objects.create(food=food,actor=request.user,text='Зураг нэмэв: '+picture.original_filename)
+            elif action == 'picture_remove':
+                if not editable: return HttpResponseForbidden('Энэ үе шатыг засах эрх шаардлагатай.')
+                picture = get_object_or_404(ProcessPicture,pk=request.POST.get('picture_id'),food=food)
+                Activity.objects.create(food=food,actor=request.user,text='Зураг хасав: '+picture.original_filename)
+                picture.delete()
+                transaction.on_commit(lambda: picture.image.delete(save=False))
+                transaction.on_commit(lambda: picture.thumbnail.delete(save=False))
+            elif action == 'slot_upload':
                 if food.stage not in ['gate0','gate1','gate2','gate3'] or not editable: return HttpResponseForbidden('Энэ үе шатыг засах эрх шаардлагатай.')
                 slots,save_file = {'gate0':(FILE_SLOTS,save_slot_file),'gate1':(GATE1_FILE_SLOTS,save_gate1_file),'gate2':(GATE2_FILE_SLOTS,save_gate2_file),'gate3':(GATE3_FILE_SLOTS,save_gate3_file)}[food.stage]
                 if food.stage=='gate2': slots=available_gate2_file_slots(food)
@@ -140,7 +159,7 @@ def detail(request,pk):
                 comment = request.POST.get('comment','').strip()
                 if comment: Activity.objects.create(food=food,actor=request.user,text=comment[:2000])
             elif action in ['submit','qa_accept','approve','return','escalate']:
-                error = transition(request.user,food,action,request.POST.get('note','').strip()[:1000])
+                error = transition(request.user,food,action,request.POST.get('note','').strip()[:1000],role=request.POST.get('approval_role'))
                 if error: messages.error(request,error)
             elif action == 'checkpoint_save':
                 try: day=int(request.POST.get('day',''))
@@ -223,6 +242,8 @@ def detail(request,pk):
                     Activity.objects.create(food=food,actor=request.user,text='Gate 0 танилцуулгын мэдээллийг шинэчлэв')
                     if gate0form.launch_warning: messages.warning(request,'Нэвтрүүлэх огноо 30 хоногийн дотор байна. Энэ нь зөвхөн анхааруулга юм.')
                 else: return render_page()
+            if action not in ['comment','submit','qa_accept','approve','return','escalate']:
+                invalidate_approvals(food)
             return redirect('detail',pk=pk)
     if request.GET.get('export') == 'csv':
         response = HttpResponse(content_type='text/csv')
@@ -304,6 +325,21 @@ def attachment_response(file,filename):
     except FileNotFoundError:
         raise Http404
     response = FileResponse(opened,as_attachment=True,filename=filename or 'attachment',content_type='application/octet-stream')
+    response['X-Content-Type-Options'] = 'nosniff'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@login_required
+@require_http_methods(['GET'])
+def process_picture(request,pk):
+    picture = get_object_or_404(ProcessPicture,pk=pk)
+    file = picture.thumbnail if request.GET.get('thumbnail') == '1' else picture.image
+    try:
+        opened = file.open('rb')
+    except FileNotFoundError:
+        raise Http404
+    response = FileResponse(opened,content_type='image/png')
     response['X-Content-Type-Options'] = 'nosniff'
     response['Cache-Control'] = 'private, no-store'
     return response
