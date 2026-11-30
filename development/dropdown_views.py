@@ -64,7 +64,7 @@ def add_dropdown_option(request):
         field = rows.row_form().fields.get(child) if isinstance(rows, RowsField) else None
     if not isinstance(field, forms.ChoiceField) or not isinstance(field.widget, forms.Select):
         return JsonResponse({'error': 'Жагсаалтын талбар олдсонгүй.'}, status=400)
-    if field.disabled:
+    if field.disabled or field.widget.attrs.get('data-fixed-choices'):
         return JsonResponse({'error': 'Энэ талбар түгжигдсэн байна.'}, status=403)
     if stage == 'gate0' and key == 'subcategory':
         if scope not in dict(form.fields['category'].choices) or not scope:

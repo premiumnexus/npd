@@ -1,10 +1,10 @@
-<div class="gate-status">{% if food.completed %}Development complete{% elif food.review_status == 'draft' %}Preparing gate{% else %}Waiting for all three approvals{% endif %}</div>
+<div class="gate-status">{% if food.completed %}Development complete{% elif food.review_status == 'draft' %}Preparing gate{% else %}Waiting for {{ required_approval_count }} approvals{% endif %}</div>
 <ul class="gate-approvals">{% for approval in gate_approvals %}<li class="gate-approval {% if approval.approved %}gate-approval--approved{% else %}gate-approval--pending{% endif %}">{{ approval.role }}: {% if approval.approved %}Approved · {{ approval.approval.actor }}{% else %}Pending{% endif %}</li>{% endfor %}</ul>
 {% if not food.completed %}
 <p>Everyone can edit and save. Saving changes clears existing approvals.</p>
 <form method="post">{% csrf_token %}
 <textarea name="note" placeholder="Decision note (required when returning)" maxlength="1000" aria-label="Decision note"></textarea>
-{% if can_submit %}<button class="button full" name="action" value="submit">Submit for three approvals</button>{% endif %}
+{% if can_submit %}<button class="button full" name="action" value="submit">Submit for {{ required_approval_count }} approvals</button>{% endif %}
 {% if can_decide %}<label>Approval role<select name="approval_role">{% for role in approval_roles %}<option value="{{ role }}">{{ role }}</option>{% endfor %}</select></label><button class="button full" name="action" value="approve">Approve this gate</button>{% endif %}
 {% if can_return %}<button class="secondary full" name="action" value="return">Return for changes</button>{% endif %}
 </form>{% endif %}

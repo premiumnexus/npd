@@ -5,8 +5,9 @@ from django.contrib.auth.models import AnonymousUser, Group, User
 from django.test import TestCase
 
 from .models import Food, GateApproval, STAGES
-from .workflow import APPROVAL_ROLES, context, transition
+from .workflow import APPROVAL_ROLES, CORE_APPROVAL_ROLES, DIRECTOR, context, transition
 from .launch import CheckpointForm
+from .test_gate3_decision import REMOVE_DECISION
 
 
 class OpenGatePermissionsTests(TestCase):
@@ -38,22 +39,23 @@ class OpenGatePermissionsTests(TestCase):
         self.assertFalse(context(self.editor, self.food)['editable'])
 
     @patch('development.workflow.validate_gate', return_value=None)
-    def test_all_three_required_at_every_gate_in_any_order(self, validation):
+    def test_stage_specific_approvals_required_in_any_order(self, validation):
         for stage, _ in STAGES:
-            for order in permutations(APPROVAL_ROLES):
+            required=CORE_APPROVAL_ROLES+((DIRECTOR,) if stage in ('gate2','gate3') else ())
+            for order in permutations(required):
                 food = Food.objects.create(name='Approval order', owner=self.editor, stage=stage)
                 self.assertIsNone(transition(self.editor, food, 'submit', ''))
                 self.assertEqual(food.stage, stage)
                 for index, role in enumerate(order):
                     self.assertIsNone(transition(self.approvers[role], food, 'approve', 'Reviewed'))
-                    if index < 2:
+                    if index < len(required)-1:
                         self.assertEqual(food.stage, stage)
                         self.assertFalse(food.completed)
                 if stage == 'gate3':
                     self.assertTrue(food.completed)
                 else:
                     self.assertEqual(food.stage, [key for key, _ in STAGES][[key for key, _ in STAGES].index(stage)+1])
-                self.assertEqual(food.gate_approvals.filter(stage=stage).count(), 3)
+                self.assertEqual(food.gate_approvals.filter(stage=stage).count(),len(required))
 
     @patch('development.workflow.validate_gate', return_value=None)
     def test_no_role_spoofing_duplicate_approval_or_superuser_bypass(self, validation):
@@ -71,13 +73,14 @@ class OpenGatePermissionsTests(TestCase):
         self.food.stage, self.food.review_status = 'gate3', 'manager'
         self.food.save()
         GateApproval.objects.create(food=self.food, stage='gate3', role=APPROVAL_ROLES[0], actor=self.approvers[APPROVAL_ROLES[0]])
-        response = self.client.post('/food/%s/' % self.food.pk, {'action':'gate3_save','lesson_card':'Updated lesson'})
+        response = self.client.post('/food/%s/' % self.food.pk, {'action':'gate3_save','lesson_rows-TOTAL_FORMS':'1',
+            'lesson_rows-0-kind':'continue','lesson_rows-0-what':'Updated lesson','lesson_rows-0-why':'Better quality','lesson_rows-0-tag':'issue'})
         self.assertEqual(response.status_code, 302)
         self.assertFalse(self.food.gate_approvals.exists())
         self.food.refresh_from_db()
         self.assertEqual(self.food.stage, 'gate3')
         from .gate3 import initial_brief
-        self.assertEqual(initial_brief(self.food)['lesson_card'], 'Updated lesson')
+        self.assertEqual(initial_brief(self.food)['lesson_rows'][0]['what'], 'Updated lesson')
 
     def test_launch_fields_and_partial_saves_open_to_everyone(self):
         self.food.stage = 'launch'
@@ -95,6 +98,8 @@ class OpenGatePermissionsTests(TestCase):
         self.assertEqual(self.food.review_status, 'draft')
 
     def test_gate3_approval_buttons_and_completion_through_http(self):
+        from .gate3 import save_brief
+        save_brief(self.food,{**REMOVE_DECISION,'complaints':0,'lesson_rows':[{'kind':'continue','what':'Keep checks','why':'Better quality','tag':'issue'}]})
         self.food.stage = 'gate3'
         self.food.save()
         url = '/food/%s/' % self.food.pk
@@ -106,9 +111,11 @@ class OpenGatePermissionsTests(TestCase):
             self.assertContains(response, 'name="approval_role"')
             self.assertEqual(self.client.post(url, {'action':'approve','approval_role':role}).status_code, 302)
             self.food.refresh_from_db()
-            self.assertEqual(self.food.completed, index == 2)
+            self.assertEqual(self.food.completed,index == len(APPROVAL_ROLES)-1)
 
     def test_multiple_roles_require_separate_explicit_approvals(self):
+        from .gate3 import save_brief
+        save_brief(self.food,{**REMOVE_DECISION,'complaints':0,'lesson_rows':[{'kind':'continue','what':'Keep checks','why':'Better quality','tag':'issue'}]})
         self.food.stage, self.food.review_status = 'gate3', 'manager'
         self.food.save()
         self.editor.groups.add(*(Group.objects.get(name=role) for role in APPROVAL_ROLES))

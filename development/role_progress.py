@@ -1,4 +1,4 @@
-"""Show the three mandatory gate approvals."""
+"""Show the required approvals for the current stage."""
 from .workflow import approval_status
 
 

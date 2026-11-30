@@ -233,11 +233,20 @@ class Gate3(GateRecord):
     complaints_closed = models.CharField('Гомдлыг хаасан эсэх', null=True, blank=True, max_length=200)
     customer_feedback = models.DecimalField('CSAT үнэлгээ', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
     customer_comments = models.TextField('Хэрэглэгчийн гол санал', null=True, blank=True)
+    promotion_cost = models.DecimalField('Урамшууллын зардал (₮)', null=True, blank=True, max_digits=14, decimal_places=2)
+    promotion_incremental_profit = models.DecimalField('Урамшууллын үеийн нэмэлт ашиг (₮)', null=True, blank=True, max_digits=14, decimal_places=2)
+    promotion_roi = models.DecimalField('Урамшууллын ROI', null=True, blank=True, max_digits=40, decimal_places=18)
     root_cause = models.CharField('Шалтгааны онош', null=True, blank=True, max_length=200)
     root_cause_evidence = models.TextField('Шалтгааны нотолгоо', null=True, blank=True)
     lesson_card = models.TextField('Үргэлжлүүлэх зүйл', null=True, blank=True)
     lesson_stop = models.TextField('Зогсоох зүйл', null=True, blank=True)
     lesson_change = models.TextField('Өөрчлөх зүйл', null=True, blank=True)
+    decision = models.CharField('Шийдвэр',max_length=20,null=True,blank=True)
+    expansion_store_count = models.BigIntegerField('Шинэ дэлгүүрийн тоо',null=True,blank=True,validators=[MinValueValidator(1)])
+    expansion_date = models.DateField('Өргөжүүлэх огноо',null=True,blank=True)
+    discontinue_date = models.DateField('Зогсоох огноо',null=True,blank=True)
+    remaining_stock_plan = models.TextField('Үлдэгдэл түүхий эд ба савлагааны төлөвлөгөө',null=True,blank=True)
+    handover_package = models.TextField('Шилжүүлэлтийн багц (журмын №13 маягт)',null=True,blank=True)
     handover_final_cogs = models.CharField('Эцсийн COGS байгаа эсэх', null=True, blank=True, max_length=200)
     handover_technology_document = models.CharField('Технологи шилжүүлэх баримт байгаа эсэх', null=True, blank=True, max_length=200)
     handover_label = models.CharField('Шошго байгаа эсэх', null=True, blank=True, max_length=200)
@@ -457,6 +466,39 @@ class Gate2Nutrition(OrderedGateItem):
         db_table='development_gate2_nutrition'
         ordering=['position','pk']
         constraints=[models.UniqueConstraint(fields=['gate','position'],name='gate2_nutrition_position')]
+
+
+class Gate3ImprovementAction(OrderedGateItem):
+    gate=models.ForeignKey('Gate3',on_delete=models.CASCADE,db_column='development_id',related_name='improvement_actions')
+    what=models.TextField('Юу',blank=True)
+    who=models.CharField('Хэн',max_length=200,blank=True)
+    when=models.DateField('Хэзээ',null=True,blank=True)
+
+    class Meta:
+        db_table='development_gate3_improvement_actions'
+        ordering=['position','pk']
+
+
+class Gate3LessonRow(OrderedGateItem):
+    gate=models.ForeignKey('Gate3',on_delete=models.CASCADE,db_column='development_id',related_name='lesson_rows')
+    kind=models.CharField('Төрөл',max_length=20,blank=True)
+    what=models.TextField('Юу',blank=True)
+    why=models.TextField('Яагаад',blank=True)
+    tag=models.CharField('Шошго',max_length=20,blank=True)
+
+    class Meta:
+        db_table='development_gate3_lesson_rows'
+        ordering=['position','pk']
+
+
+class Gate3ComplaintType(OrderedGateItem):
+    gate=models.ForeignKey('Gate3',on_delete=models.CASCADE,db_column='development_id',related_name='complaint_types')
+    value=models.CharField(max_length=30)
+
+    class Meta:
+        db_table='development_gate3_complaint_types'
+        ordering=['position','pk']
+        constraints=[models.UniqueConstraint(fields=['gate','value'],name='gate3_complaint_type_unique')]
 
 
 class GateDataArchive(models.Model):

@@ -119,7 +119,7 @@ class Food(models.Model):
     category = models.CharField(max_length=80,default='Ready meal')
     brief = models.TextField(blank=True)
     stage = models.CharField(max_length=20,choices=STAGES,default='gate0')
-    review_status = models.CharField('Хяналтын төлөв',max_length=20,default='draft',choices=[('draft','Бэлтгэж байна'),('qa','Гурван үүргийн зөвшөөрөл хүлээж байна'),('manager','Гурван үүргийн зөвшөөрөл хүлээж байна'),('director','Гурван үүргийн зөвшөөрөл хүлээж байна')])
+    review_status = models.CharField('Хяналтын төлөв',max_length=20,default='draft',choices=[('draft','Бэлтгэж байна'),('qa','Шаардлагатай зөвшөөрлүүдийг хүлээж байна'),('manager','Шаардлагатай зөвшөөрлүүдийг хүлээж байна'),('director','Шаардлагатай зөвшөөрлүүдийг хүлээж байна')])
     completed = models.BooleanField('Хөгжүүлэлт дууссан',default=False)
     gate0_submitted_at=models.DateTimeField('Gate 0 анх илгээсэн',null=True,blank=True)
     recipe_version=models.PositiveIntegerField('Жорын хувилбар',null=True,blank=True,validators=[MinValueValidator(1)])
@@ -148,7 +148,8 @@ class Food(models.Model):
     def role(self): return ROLES.get(self.stage,'Category Manager (MD)')
     @property
     def role_label(self):
-        return 'All users · Three approvals required'
+        from .workflow import required_approval_roles
+        return 'All users · %s approvals required' % len(required_approval_roles(self.stage))
     def __str__(self): return self.name
 
 class LaunchDecision(models.Model):
@@ -322,7 +323,7 @@ class Gate2File(models.Model):
 
 class Gate3File(models.Model):
     development = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='gate3_files')
-    slot_code = models.CharField(max_length=8,choices=[('G3-F%s' % number,'G3-F%s' % number) for number in range(1,4)])
+    slot_code = models.CharField(max_length=8,choices=[('G3-F%s' % number,'G3-F%s' % number) for number in range(1,5)])
     file = models.FileField(upload_to=gate3_upload_path,max_length=100)
     original_filename = models.CharField(max_length=255)
     uploader = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
@@ -334,7 +335,7 @@ class Gate3File(models.Model):
         ordering = ['-uploaded_at','-pk']
         indexes = [models.Index(fields=['development','slot_code','uploaded_at'],name='gate3_file_slot_history')]
         constraints = [models.CheckConstraint(
-            check=models.Q(slot_code__in=['G3-F%s' % number for number in range(1,4)]),
+            check=models.Q(slot_code__in=['G3-F%s' % number for number in range(1,5)]),
             name='gate3_file_valid_slot',
         )]
         verbose_name = 'Gate 3 файл'
@@ -378,7 +379,7 @@ class GateTransition(models.Model):
 from .gate_models import (
     Gate0, Gate1, Gate2, Gate3, GateDataArchive, Gate2Nutrition, Gate2MarketingChannel,
     Gate0ImprovementReason, Gate0Daypart, Gate0Allergen, Gate0HighRiskInput,
-    Gate3LessonTag, Gate0Evidence, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation, Gate1Material, Gate1Trial,
+    Gate3LessonTag, Gate3LessonRow, Gate3ImprovementAction, Gate3ComplaintType, Gate0Evidence, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation, Gate1Material, Gate1Trial,
 )
 
 

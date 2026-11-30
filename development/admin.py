@@ -12,7 +12,7 @@ from .models import Gate0File, Gate1File, Gate2File, Gate3File
 from .models import (
     GateDataArchive, Gate0ImprovementReason, Gate0Daypart, Gate0Allergen,
     Gate0HighRiskInput, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation,
-    Gate1Material, Gate3LessonTag,
+    Gate1Material, Gate3LessonTag, Gate3ComplaintType, Gate3LessonRow, Gate3ImprovementAction,
 )
 @admin.register(TargetCostingSettings)
 class TargetCostingSettingsAdmin(admin.ModelAdmin):
@@ -151,6 +151,21 @@ class Gate3LessonTagInline(OrderedGateInline):
     fields = ['position', 'value']
 
 
+class Gate3ComplaintTypeInline(OrderedGateInline):
+    model = Gate3ComplaintType
+    fields = ['position', 'value']
+
+
+class Gate3LessonRowInline(OrderedGateInline):
+    model = Gate3LessonRow
+    fields = ['position','kind','what','why','tag']
+
+
+class Gate3ImprovementActionInline(OrderedGateInline):
+    model = Gate3ImprovementAction
+    fields = ['position','what','who','when']
+
+
 class GateRecordAdmin(admin.ModelAdmin):
     list_display = ['development_id_display', 'development_name']
     list_select_related = ['development']
@@ -240,7 +255,7 @@ class Gate2Admin(GateRecordAdmin):
 @admin.register(Gate3)
 class Gate3Admin(GateRecordAdmin):
     list_display = ['development_id_display', 'development_name', 'sales_vs_target', 'complaints', 'root_cause']
-    inlines = [Gate3LessonTagInline]
+    inlines = [Gate3ComplaintTypeInline, Gate3LessonRowInline, Gate3ImprovementActionInline, Gate3LessonTagInline]
 
 
 @admin.register(GateDataArchive)

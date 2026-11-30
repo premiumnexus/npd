@@ -142,6 +142,9 @@ html[data-theme=dark] .apsd-achievement[data-status=Green]{background:#253e30;co
 html[data-theme=dark] .apsd-achievement[data-status=Amber]{background:#493b1e;color:#ffe19b}
 html[data-theme=dark] .apsd-achievement[data-status=Red]{background:#4c2930;color:#ffb9c0}
 [data-launch-checkpoint] [data-checkpoint-actions],[data-launch-checkpoint] .gate0-file-slot{grid-column:1 / -1}
+.gate3-decision [data-handover-file]{grid-column:1/-1}
+.gate3-decision [data-handover-file][hidden]{display:none}
+.gate3-sales-performance:disabled{background:var(--cogs-bg);color:var(--cogs-ink);font-weight:700;opacity:1;resize:none}
 .gate-approvals{list-style:none;padding:0;display:grid;gap:8px}
 .gate-approval{padding:10px 12px;border-radius:6px;font-weight:600}
 .gate-approval--pending{color:#922831;background:#fde3e5}

@@ -11,11 +11,14 @@
   </div>
   {% if item.root_cause %}<h3>Шалтгааны онош</h3><div>{{ item.root_cause|linebreaksbr }}</div>{% endif %}
   {% if item.evidence %}<p>{{ item.evidence|linebreaksbr }}</p>{% endif %}
+  {% if item.rows %}
+  {% for row in item.rows %}<div class="lesson-row"><h3>{{ row.kind }}</h3><p>{{ row.what|linebreaksbr }}</p>{% if row.why %}<p><strong>Яагаад:</strong> {{ row.why|linebreaksbr }}</p>{% endif %}{% if row.tag %}<span class="badge">{{ row.tag }}</span>{% endif %}</div>{% endfor %}
+  {% else %}
   {% if item.lesson %}<h3>Үргэлжлүүлэх зүйл</h3><div>{{ item.lesson|linebreaksbr }}</div>{% endif %}
   {% if item.stop %}<h3>Зогсоох зүйл</h3><div>{{ item.stop|linebreaksbr }}</div>{% endif %}
   {% if item.change %}<h3>Өөрчлөх зүйл</h3><div>{{ item.change|linebreaksbr }}</div>{% endif %}
   {% if item.tags %}<p>{% for tag in item.tags %}<span class="badge">{{ tag }}</span> {% endfor %}</p>{% endif %}
+  {% endif %}
 </article>
-{% empty %}<section class="panel padded"><p>Сургамж бүртгэгдээгүй байна. Gate 3-ийн «Сургамжийн карт» талбарт мэдээлэл оруулж хадгална уу 3.10 aas medeelel awna.</p></section>{% endfor %}
+{% empty %}<section class="panel padded"><p>Сургамж бүртгэгдээгүй байна. Gate 3-ийн 5.3 «Сургамж» хэсэгт мөр нэмж хадгална уу.</p></section>{% endfor %}
 {% endblock %}
-l         

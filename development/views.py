@@ -15,7 +15,7 @@ from .gate0 import Gate0Form, initial_brief, save_brief, FILE_SLOTS, file_slots,
 from .gate1 import Gate1Form, initial_brief as initial_gate1, save_brief as save_gate1, FILE_SLOTS as GATE1_FILE_SLOTS, file_slots as gate1_file_slots, save_slot_file as save_gate1_file
 from .gate2 import Gate2Form, initial_brief as initial_gate2, save_brief as save_gate2, FILE_SLOTS as GATE2_FILE_SLOTS, file_slots as gate2_file_slots, save_slot_file as save_gate2_file, available_file_slots as available_gate2_file_slots
 from .gate3 import Gate3Form, initial_brief as initial_gate3, save_brief as save_gate3, FILE_SLOTS as GATE3_FILE_SLOTS, file_slots as gate3_file_slots, save_slot_file as save_gate3_file
-from .gate3_typed import ROOT_CAUSES,LESSON_TAGS
+from .gate3_typed import ROOT_CAUSES,LESSON_TAGS,LESSON_KINDS
 from .timing import record_transition,gate_timing
 from .pictures import ProcessPictureForm
 from .models import ProcessPicture
@@ -35,9 +35,12 @@ def lessons(request):
         lesson=(data.get('lesson_card') or '').strip()
         stop=(data.get('lesson_stop') or '').strip()
         change=(data.get('lesson_change') or '').strip()
-        if lesson or stop or change:
+        rows=[{'kind':dict(LESSON_KINDS).get(row.get('kind'),row.get('kind')),
+               'what':row.get('what',''),'why':row.get('why',''),
+               'tag':dict(LESSON_TAGS).get(row.get('tag'),row.get('tag'))} for row in data.get('lesson_rows',[])]
+        if rows or lesson or stop or change:
             cause=data.get('root_cause','')
-            records.append({'food':brief.development,'lesson':lesson,'stop':stop,'change':change,'root_cause':dict(ROOT_CAUSES).get(cause,cause),'evidence':data.get('root_cause_evidence',''),'tags':[dict(LESSON_TAGS).get(tag,tag) for tag in data.get('lesson_tags',[])]})
+            records.append({'food':brief.development,'rows':rows,'lesson':lesson,'stop':stop,'change':change,'root_cause':dict(ROOT_CAUSES).get(cause,cause),'evidence':data.get('root_cause_evidence',''),'tags':[dict(LESSON_TAGS).get(tag,tag) for tag in data.get('lesson_tags',[])]})
     return render(request,'lessons.html',{'lessons':records})
 
 @login_required

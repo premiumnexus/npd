@@ -586,15 +586,17 @@ class DevelopmentTests(TestCase):
         from .gate0 import save_brief as save_gate0
         from .gate2 import save_brief as save_gate2
         from .gate3 import Gate3Form
-        save_gate0(self.food,{'planned_launch_date':'2027-04-01','target_units_store_day':'10','day45_margin_percent':'30','day45_writeoff_percent':'5'})
-        save_gate2(self.food,{'launch_date':'2027-04-10'})
+        save_gate0(self.food,{'planned_launch_date':'2027-04-01','target_shelf_price':'1100','cu_margin':'30','vendor_rebate':'0','vendor_margin':'20'})
+        save_gate2(self.food,{'launch_date':'2027-04-10','vendor_invoice_price':'700','day45_units_store_day':'10','day45_margin_percent':'30','day45_writeoff_percent':'5'})
         form=Gate3Form({'sales_vs_target':'12','margin_after_writeoff':'25','writeoff_percent_of_cost':'7','launch_days_late':'999'},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
         self.assertEqual(form.cleaned_data['launch_days_late'],9)
         self.assertTrue(form.delay_reason_recommended)
         self.assertEqual(form.cleaned_data['sales_difference'],2)
         self.assertEqual(form.cleaned_data['sales_attainment_percent'],120)
-        self.assertEqual(form.cleaned_data['margin_difference'],-5)
+        expected_margin=(Decimal('30')-self.food.unit_cost).quantize(Decimal('0.01'))
+        self.assertEqual(form.cleaned_data['margin_after_writeoff'],expected_margin)
+        self.assertEqual(form.cleaned_data['margin_difference'],expected_margin-30)
         self.assertEqual(form.cleaned_data['writeoff_difference'],2)
 
     def test_gate3_inputs_optional_and_entered_types_validated(self):

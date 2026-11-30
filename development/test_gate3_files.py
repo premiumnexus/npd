@@ -19,7 +19,7 @@ class Gate3FileTests(TestCase):
                 launched_at=timezone.now())
             self.client.force_login(user)
             url=reverse('detail',args=[development.pk])
-            for number in (1,2,3):
+            for number in (3,):
                 slot='G3-F%s'%number
                 for version in (1,2):
                     body=('%s version %s'%(slot,version)).encode('ascii')
@@ -27,11 +27,11 @@ class Gate3FileTests(TestCase):
                         'slot_file':SimpleUploadedFile('%s-v%s.txt'%(slot,version),body)})
                     self.assertEqual(response.status_code,302)
             records=list(development.gate3_files.select_related('activity'))
-            self.assertEqual(len(records),6)
-            self.assertEqual(len({item.file.name for item in records}),6)
+            self.assertEqual(len(records),2)
+            self.assertEqual(len({item.file.name for item in records}),2)
             self.assertFalse(development.activities.exclude(attachment='').exists())
             page=self.client.get(url)
-            self.assertTrue(all(len(slot['files'])==2 for slot in page.context['gate3slots']))
+            self.assertTrue(all(len(slot['files'])==2 for slot in page.context['gate3slots'] if slot['key']=='G3-F3'))
             for record in records:
                 self.assertEqual(record.development_id,development.pk)
                 self.assertEqual(record.uploader_id,user.pk)
