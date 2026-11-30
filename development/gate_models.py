@@ -3,7 +3,6 @@
 The field declarations are deliberately static: the schema must not depend on
 form construction, runtime dropdown choices, or database contents.
 """
-from decimal import Decimal
 from pathlib import PurePosixPath
 import uuid
 
@@ -68,7 +67,9 @@ class Gate0(GateRecord):
     moq = models.DecimalField('Захиалгын доод хэмжээ (MOQ)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
     first_capacity_check = models.CharField('Хүчин чадлын анхны үнэлгээ', null=True, blank=True, max_length=200)
     capacity_units_day = models.DecimalField('Хүчин чадал (ширхэг / өдөр)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
+    # Preserve historical day values; the Gate 0 form now collects hours.
     shelf_life_days = models.BigIntegerField('Хадгалах хугацаа (хоног, шаардлагатай бол)', null=True, blank=True, validators=[MinValueValidator(1)])
+    shelf_life_hours = models.BigIntegerField('Хадгалах хугацаа (цаг)', null=True, blank=True, validators=[MinValueValidator(1)])
     technical_risk_measure = models.TextField('Шинжилгээ, хэмжилтээр шалгах технологийн эрсдэл', null=True, blank=True)
     day45_success_criteria = models.DecimalField('45 хоногийн зорилт (ширхэг / дэлгүүр / өдөр)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
     day45_writeoff_percent = models.DecimalField('45 хоногийн акт (өртгийн %)', null=True, blank=True, max_digits=14, decimal_places=1, validators=[MinValueValidator(0), MaxValueValidator(100)])
@@ -89,6 +90,7 @@ class Gate1(GateRecord):
     consumer_liking = models.DecimalField('Таалагдсан үнэлгээ (1–9)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(1), MaxValueValidator(9)])
     consumer_would_buy_percent = models.DecimalField('Зорилтот үнээр худалдан авах хувь (%)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0), MaxValueValidator(100)])
     typed_cogs = models.DecimalField('COGS гараар оруулах (₮, заавал биш)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
+    typed_cogs_reason = models.TextField('COGS гараар оруулах шалтгаан',null=True,blank=True)
     estimated_cogs_vs_limit = models.DecimalField('Тооцоолсон COGS (₮)', null=True, blank=True, max_digits=40, decimal_places=18)
     cogs_limit = models.DecimalField('Gate 0 COGS хязгаар (₮)', null=True, blank=True, max_digits=40, decimal_places=18)
     cogs_status = models.CharField('COGS төлөв', null=True, blank=True, max_length=200)
@@ -104,6 +106,7 @@ class Gate1(GateRecord):
     constraint_details = models.TextField('Хязгаарлалтын тайлбар', null=True, blank=True)
     fridge_check_72h = models.CharField('72 цаг · Шалгалтын үр дүн', null=True, blank=True, max_length=200)
     fridge_check_date = models.DateField('Шалгасан огноо', null=True, blank=True)
+    tested_in_actual_packaging=models.CharField('Бодит савлагаанд шалгасан эсэх',max_length=200,null=True,blank=True)
     shelf_life_test_plan = models.TextField('Лаборатори', null=True, blank=True)
     shelf_life_test_days = models.BigIntegerField('Туршилтын хугацаа (хоног)', null=True, blank=True, validators=[MinValueValidator(1)])
     shelf_life_result_due = models.DateField('Үр дүн гарах огноо', null=True, blank=True)
@@ -113,6 +116,9 @@ class Gate1(GateRecord):
     pack_size = models.TextField('Савлагааны хэмжээ', null=True, blank=True)
     pack_material = models.TextField('Савлагааны материал', null=True, blank=True)
     material_certificate = models.CharField('Материалын гэрчилгээ байгаа эсэх', null=True, blank=True, max_length=200)
+    packaging_supplier=models.TextField('Шинэ савлагааны нийлүүлэгч',null=True,blank=True)
+    packaging_moq=models.DecimalField('Шинэ савлагааны MOQ',null=True,blank=True,max_digits=14,decimal_places=3,validators=[MinValueValidator(0)])
+    packaging_lead_days=models.BigIntegerField('Шинэ савлагаа нийлүүлэх хугацаа (хоног)',null=True,blank=True,validators=[MinValueValidator(0)])
     marketing_name = models.TextField('Кампанит ажлын нэр', null=True, blank=True)
     marketing_key_message = models.TextField('Гол мессеж', null=True, blank=True)
     marketing_brief = models.TextField('Нэвтрүүлэлтийн маркетингийн санаа', null=True, blank=True)
@@ -134,6 +140,9 @@ class Gate1(GateRecord):
 
 
 class Gate2(GateRecord):
+    recipe_change_reason=models.TextField('Жор өөрчилсөн шалтгаан',null=True,blank=True)
+    invoice_price_status=models.CharField('Нэхэмжлэхийн үнийн төлөв',max_length=200,null=True,blank=True)
+    overall_cost_status=models.CharField('Gate 2 өртгийн нийт төлөв',max_length=200,null=True,blank=True)
     mass_trial_result = models.DecimalField('Масс туршилтын багц (кг)', null=True, blank=True, max_digits=14, decimal_places=3, validators=[MinValueValidator(0)])
     trial_yield_percent = models.DecimalField('Туршилтын гарц (%)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0), MaxValueValidator(100)])
     trial_taste_score = models.DecimalField('Амтын үнэлгээ (1–5)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(1), MaxValueValidator(5)])
@@ -150,6 +159,7 @@ class Gate2(GateRecord):
     lab_results_approved_shelf_life = models.CharField('Микробиологийн шинжилгээ', null=True, blank=True, max_length=200)
     chemical_lab_result = models.CharField('Химийн шинжилгээ', null=True, blank=True, max_length=200)
     approved_shelf_life_days = models.BigIntegerField('Батлагдсан хадгалах хугацаа (хоног)', null=True, blank=True, validators=[MinValueValidator(1)])
+    approved_shelf_life_hours=models.BigIntegerField('Батлагдсан хадгалах хугацаа (цаг)',null=True,blank=True,validators=[MinValueValidator(1)])
     final_technology_transfer_document = models.TextField('Технологи шилжүүлэх баримтын хувилбар', null=True, blank=True)
     technology_transfer_date = models.DateField('Баримтын огноо', null=True, blank=True)
     label_allergens = models.TextField('Орцын жагсаалтад мэдэгдсэн харшил үүсгэгчид (MNS 6648:2016)', null=True, blank=True)
@@ -161,8 +171,10 @@ class Gate2(GateRecord):
     first_order_units = models.BigIntegerField('Эхний захиалга (ширхэг)', null=True, blank=True, validators=[MinValueValidator(0)])
     supply_readiness = models.CharField('Эхний 2 долоо хоногийн түүхий эд бэлэн эсэх', null=True, blank=True, max_length=200)
     delivery_slot = models.TextField('Хүргэлтийн цагийн хуваарь', null=True, blank=True)
-    cold_chain_temperature = models.DecimalField('Хүйтэн хэлхээний температур (°C)', null=True, blank=True, max_digits=6, decimal_places=2)
+    cold_chain_temperature = models.CharField('Хадгалах температур', null=True, blank=True, max_length=200)
     marketing_plan = models.TextField('Маркетингийн сувгууд', null=True, blank=True)
+    marketing_has_promotion = models.CharField('Урамшуулал байгаа эсэх', null=True, blank=True, max_length=200)
+    marketing_budget = models.DecimalField('Урамшууллын төсөв (₮)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
     marketing_promotion = models.TextField('Урамшуулал', null=True, blank=True)
     marketing_start_date = models.DateField('Маркетинг эхлэх огноо', null=True, blank=True)
     marketing_end_date = models.DateField('Маркетинг дуусах огноо', null=True, blank=True)
@@ -220,11 +232,20 @@ class Gate3(GateRecord):
     complaints_closed = models.CharField('Гомдлыг хаасан эсэх', null=True, blank=True, max_length=200)
     customer_feedback = models.DecimalField('CSAT үнэлгээ', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
     customer_comments = models.TextField('Хэрэглэгчийн гол санал', null=True, blank=True)
+    promotion_cost = models.DecimalField('Урамшууллын зардал (₮)', null=True, blank=True, max_digits=14, decimal_places=2)
+    promotion_incremental_profit = models.DecimalField('Урамшууллын үеийн нэмэлт ашиг (₮)', null=True, blank=True, max_digits=14, decimal_places=2)
+    promotion_roi = models.DecimalField('Урамшууллын ROI', null=True, blank=True, max_digits=40, decimal_places=18)
     root_cause = models.CharField('Шалтгааны онош', null=True, blank=True, max_length=200)
     root_cause_evidence = models.TextField('Шалтгааны нотолгоо', null=True, blank=True)
     lesson_card = models.TextField('Үргэлжлүүлэх зүйл', null=True, blank=True)
     lesson_stop = models.TextField('Зогсоох зүйл', null=True, blank=True)
     lesson_change = models.TextField('Өөрчлөх зүйл', null=True, blank=True)
+    decision = models.CharField('Шийдвэр',max_length=20,null=True,blank=True)
+    expansion_store_count = models.BigIntegerField('Шинэ дэлгүүрийн тоо',null=True,blank=True,validators=[MinValueValidator(1)])
+    expansion_date = models.DateField('Өргөжүүлэх огноо',null=True,blank=True)
+    discontinue_date = models.DateField('Зогсоох огноо',null=True,blank=True)
+    remaining_stock_plan = models.TextField('Үлдэгдэл түүхий эд ба савлагааны төлөвлөгөө',null=True,blank=True)
+    handover_package = models.TextField('Шилжүүлэлтийн багц (журмын №13 маягт)',null=True,blank=True)
     handover_final_cogs = models.CharField('Эцсийн COGS байгаа эсэх', null=True, blank=True, max_length=200)
     handover_technology_document = models.CharField('Технологи шилжүүлэх баримт байгаа эсэх', null=True, blank=True, max_length=200)
     handover_label = models.CharField('Шошго байгаа эсэх', null=True, blank=True, max_length=200)
@@ -320,7 +341,21 @@ class Gate3LessonTag(OrderedGateItem):
         )]
 
 
+class Gate0Evidence(OrderedGateItem):
+    gate = models.ForeignKey('Gate0', on_delete=models.CASCADE, db_column='development_id', related_name='evidence')
+    attachment = models.ForeignKey('Gate0File', on_delete=models.SET_NULL, null=True, blank=True, related_name='evidence_rows')
+    customer_need_evidence = models.TextField('Хэрэглээний нотолгоо', null=True, blank=True)
+    evidence_level = models.CharField('Нотолгооны төрөл', null=True, blank=True, max_length=200)
+    evidence_reference = models.TextField('Нотолгооны эх сурвалж', null=True, blank=True)
+
+    class Meta:
+        db_table = 'development_gate0_evidence'
+        ordering = ['position', 'pk']
+        constraints = [models.UniqueConstraint(fields=['gate', 'position'], name='gate0_evidence_position')]
+
+
 class Gate0Competitor(OrderedGateItem):
+    attachment = models.ForeignKey('Gate0File', on_delete=models.SET_NULL, null=True, blank=True, related_name='competitor_rows')
     gate = models.ForeignKey(
         'Gate0', on_delete=models.CASCADE, db_column='development_id',
         related_name='competitor_benchmark',
@@ -338,6 +373,7 @@ class Gate0Competitor(OrderedGateItem):
 
 
 class Gate0AnalogSKU(OrderedGateItem):
+    attachment = models.ForeignKey('Gate0File', on_delete=models.SET_NULL, null=True, blank=True, related_name='analog_rows')
     gate = models.ForeignKey(
         'Gate0', on_delete=models.CASCADE, db_column='development_id',
         related_name='analog_skus_sales_target',
@@ -369,7 +405,26 @@ class Gate0Cannibalisation(OrderedGateItem):
         )]
 
 
+class Gate1Trial(OrderedGateItem):
+    gate=models.ForeignKey('Gate1',on_delete=models.CASCADE,db_column='development_id',related_name='trial_log')
+    number=models.PositiveIntegerField('№',null=True,blank=True,validators=[MinValueValidator(1)])
+    date=models.DateField('Огноо',null=True,blank=True)
+    changes=models.TextField('Юу өөрчилсөн',null=True,blank=True)
+    result=models.TextField('Үр дүн',null=True,blank=True)
+    tasting_score=models.DecimalField('Амталгааны үнэлгээ (1–5)',max_digits=4,decimal_places=2,null=True,blank=True,validators=[MinValueValidator(1),MaxValueValidator(5)])
+    cogs=models.DecimalField('COGS (₮)',max_digits=14,decimal_places=2,null=True,blank=True,validators=[MinValueValidator(0)])
+    decision=models.CharField('Шийдвэр',max_length=30,null=True,blank=True,choices=[('continue','Үргэлжлүүлэх'),('approved','Батлагдсан'),('stop','Зогсоох')])
+    lessons=models.TextField('Сургамж',null=True,blank=True)
+    attachment=models.ForeignKey('Gate1File',on_delete=models.SET_NULL,null=True,blank=True,related_name='trial_rows')
+
+    class Meta:
+        db_table='development_gate1_trial'
+        ordering=['position','pk']
+        constraints=[models.UniqueConstraint(fields=['gate','position'],name='gate1_trial_position')]
+
+
 class Gate1Material(OrderedGateItem):
+    attachment=models.ForeignKey('Gate1File',on_delete=models.SET_NULL,null=True,blank=True,related_name='material_rows')
     gate = models.ForeignKey(
         'Gate1', on_delete=models.CASCADE, db_column='development_id',
         related_name='raw_material_spec_price_moq_second_source',
@@ -386,6 +441,63 @@ class Gate1Material(OrderedGateItem):
         constraints = [models.UniqueConstraint(
             fields=['gate', 'position'], name='gate1_material_position',
         )]
+
+
+class Gate2MarketingChannel(OrderedGateItem):
+    gate=models.ForeignKey('Gate2',on_delete=models.CASCADE,db_column='development_id',related_name='marketing_channels')
+    value=models.CharField(max_length=200)
+
+    class Meta:
+        db_table='development_gate2_marketing_channel'
+        ordering=['position','pk']
+        constraints=[models.UniqueConstraint(fields=['gate','position'],name='gate2_marketing_channel_position')]
+
+
+class Gate2Nutrition(OrderedGateItem):
+    gate=models.ForeignKey('Gate2',on_delete=models.CASCADE,db_column='development_id',related_name='nutrition_info')
+    energy_kcal=models.DecimalField('Ккал',max_digits=12,decimal_places=2,null=True,blank=True,validators=[MinValueValidator(0)])
+    protein_g=models.DecimalField('Уураг (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
+    fat_g=models.DecimalField('Өөх (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
+    carbohydrates_g=models.DecimalField('Нүүрс ус (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
+    salt_g=models.DecimalField('Давс (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
+
+    class Meta:
+        db_table='development_gate2_nutrition'
+        ordering=['position','pk']
+        constraints=[models.UniqueConstraint(fields=['gate','position'],name='gate2_nutrition_position')]
+
+
+class Gate3ImprovementAction(OrderedGateItem):
+    gate=models.ForeignKey('Gate3',on_delete=models.CASCADE,db_column='development_id',related_name='improvement_actions')
+    what=models.TextField('Юу',blank=True)
+    who=models.CharField('Хэн',max_length=200,blank=True)
+    when=models.DateField('Хэзээ',null=True,blank=True)
+
+    class Meta:
+        db_table='development_gate3_improvement_actions'
+        ordering=['position','pk']
+
+
+class Gate3LessonRow(OrderedGateItem):
+    gate=models.ForeignKey('Gate3',on_delete=models.CASCADE,db_column='development_id',related_name='lesson_rows')
+    kind=models.CharField('Төрөл',max_length=20,blank=True)
+    what=models.TextField('Юу',blank=True)
+    why=models.TextField('Яагаад',blank=True)
+    tag=models.CharField('Шошго',max_length=20,blank=True)
+
+    class Meta:
+        db_table='development_gate3_lesson_rows'
+        ordering=['position','pk']
+
+
+class Gate3ComplaintType(OrderedGateItem):
+    gate=models.ForeignKey('Gate3',on_delete=models.CASCADE,db_column='development_id',related_name='complaint_types')
+    value=models.CharField(max_length=30)
+
+    class Meta:
+        db_table='development_gate3_complaint_types'
+        ordering=['position','pk']
+        constraints=[models.UniqueConstraint(fields=['gate','value'],name='gate3_complaint_type_unique')]
 
 
 class GateDataArchive(models.Model):

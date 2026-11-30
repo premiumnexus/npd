@@ -1,6 +1,5 @@
 from django import forms
 from .models import Food, Ingredient, Supplier, RecipeLine
-from django.utils import timezone
 
 LABELS = {
     'name':'Нэр','category':'Ангилал','brief':'Товч танилцуулга',
@@ -22,34 +21,15 @@ class MongolianModelForm(forms.ModelForm):
         if 'unit' in self.fields:
             self.fields['unit'].choices = [('', '---------'),('kg','кг'),('L','л'),('each','ширхэг')]
 
-class LaunchDatesForm(MongolianModelForm):
-    class Meta:
-        model = Food
-        fields = ['production_date','market_launch_date']
-        widgets = {field: forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}) for field in fields}
-    def clean_market_launch_date(self):
-        value = self.cleaned_data.get('market_launch_date')
-        if value and value > timezone.localdate():
-            raise forms.ValidationError('Зах зээлд гарсан огноо өнөөдөр эсвэл өмнөх өдөр байна.')
-        return value
-
-class FoodForm(MongolianModelForm):
-    class Meta:
-        model = Food
-        fields = ['name','category','brief','owner','due','batch_units','yield_percent','packaging','labor','overhead','selling_price']
-        widgets = {'due': forms.DateInput(attrs={'type':'date'})}
 class SupplierForm(MongolianModelForm):
     class Meta:
         model = Supplier
         fields = ['name','contact']
+
 class IngredientForm(MongolianModelForm):
     class Meta:
         model = Ingredient
         fields = ['name','supplier','unit','price']
-class LineForm(MongolianModelForm):
-    class Meta:
-        model = RecipeLine
-        fields = ['ingredient','quantity']
 
 class Gate1LineForm(MongolianModelForm):
     net_grams=forms.DecimalField(min_value=0,max_digits=15,decimal_places=3,required=False)

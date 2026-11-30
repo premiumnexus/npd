@@ -119,7 +119,7 @@ class Food(models.Model):
     category = models.CharField(max_length=80,default='Ready meal')
     brief = models.TextField(blank=True)
     stage = models.CharField(max_length=20,choices=STAGES,default='gate0')
-    review_status = models.CharField('Хяналтын төлөв',max_length=20,default='draft',choices=[('draft','Бэлтгэж байна'),('qa','QA зөвшөөрөл хүлээж байна'),('manager','Fresh Food Manager хүлээж байна'),('director','Merchandising Director хүлээж байна')])
+    review_status = models.CharField('Хяналтын төлөв',max_length=20,default='draft',choices=[('draft','Бэлтгэж байна'),('qa','Шаардлагатай зөвшөөрлүүдийг хүлээж байна'),('manager','Шаардлагатай зөвшөөрлүүдийг хүлээж байна'),('director','Шаардлагатай зөвшөөрлүүдийг хүлээж байна')])
     completed = models.BooleanField('Хөгжүүлэлт дууссан',default=False)
     gate0_submitted_at=models.DateTimeField('Gate 0 анх илгээсэн',null=True,blank=True)
     recipe_version=models.PositiveIntegerField('Жорын хувилбар',null=True,blank=True,validators=[MinValueValidator(1)])
@@ -148,13 +148,34 @@ class Food(models.Model):
     def role(self): return ROLES.get(self.stage,'Category Manager (MD)')
     @property
     def role_label(self):
-        return self.role
+        from .workflow import required_approval_roles
+        return 'All users · %s approvals required' % len(required_approval_roles(self.stage))
     def __str__(self): return self.name
+
+class LaunchDecision(models.Model):
+    development=models.OneToOneField(Food,on_delete=models.CASCADE,related_name='launch_decision')
+    decision=models.CharField('Шийдвэр',max_length=20,blank=True,choices=[('continue','Үргэлжлүүлэх'),('fix','Засах'),('stop','Зогсоох')])
+
+
+class LaunchAction(models.Model):
+    decision=models.ForeignKey(LaunchDecision,on_delete=models.CASCADE,related_name='actions')
+    position=models.PositiveIntegerField(default=0)
+    what=models.TextField('Юу')
+    who=models.CharField('Хэн',max_length=200)
+    when=models.DateField('Хэзээ')
+
+    class Meta:
+        ordering=['position','pk']
+        constraints=[models.UniqueConstraint(fields=['decision','position'],name='launch_action_position')]
+
 
 class LaunchCheckpoint(models.Model):
     development=models.ForeignKey(Food,on_delete=models.CASCADE,related_name='launch_checkpoints')
     day=models.PositiveSmallIntegerField('Өдөр',choices=[(7,'Day 7'),(14,'Day 14')])
     checked_date=models.DateField('Шалгасан огноо',null=True,blank=True)
+    sample_weight_g=models.DecimalField('Дээжийн жин (г)',max_digits=14,decimal_places=3,null=True,blank=True,validators=NONNEGATIVE)
+    actual_writeoff_percent=models.DecimalField('Бодит акт %',max_digits=5,decimal_places=2,null=True,blank=True,validators=NONNEGATIVE+[MaxValueValidator(100)])
+    promotion_period=models.CharField('Урамшуулалтай хугацаа эсэх',max_length=3,blank=True,choices=[('yes','Тийм'),('no','Үгүй')])
     sample_result=models.CharField('Дээжийн үр дүн',max_length=11,blank=True,choices=[('within','Хязгаарт багтсан'),('conditional','Нөхцөлтэй'),('outside','Хязгаараас гарсан')])
     action_plan=models.TextField('Арга хэмжээ, хариуцагч, хугацаа',blank=True)
     within_tolerance=models.CharField('Зөвшөөрөх хүрээнд байгаа эсэх',max_length=3,blank=True,choices=[('yes','Тийм'),('no','Үгүй')])
@@ -302,7 +323,7 @@ class Gate2File(models.Model):
 
 class Gate3File(models.Model):
     development = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='gate3_files')
-    slot_code = models.CharField(max_length=8,choices=[('G3-F%s' % number,'G3-F%s' % number) for number in range(1,4)])
+    slot_code = models.CharField(max_length=8,choices=[('G3-F%s' % number,'G3-F%s' % number) for number in range(1,5)])
     file = models.FileField(upload_to=gate3_upload_path,max_length=100)
     original_filename = models.CharField(max_length=255)
     uploader = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True,blank=True)
@@ -314,7 +335,7 @@ class Gate3File(models.Model):
         ordering = ['-uploaded_at','-pk']
         indexes = [models.Index(fields=['development','slot_code','uploaded_at'],name='gate3_file_slot_history')]
         constraints = [models.CheckConstraint(
-            check=models.Q(slot_code__in=['G3-F%s' % number for number in range(1,4)]),
+            check=models.Q(slot_code__in=['G3-F%s' % number for number in range(1,5)]),
             name='gate3_file_valid_slot',
         )]
         verbose_name = 'Gate 3 файл'
@@ -356,7 +377,31 @@ class GateTransition(models.Model):
 
 
 from .gate_models import (
-    Gate0, Gate1, Gate2, Gate3, GateDataArchive,
+    Gate0, Gate1, Gate2, Gate3, GateDataArchive, Gate2Nutrition, Gate2MarketingChannel,
     Gate0ImprovementReason, Gate0Daypart, Gate0Allergen, Gate0HighRiskInput,
-    Gate3LessonTag, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation, Gate1Material,
+    Gate3LessonTag, Gate3LessonRow, Gate3ImprovementAction, Gate3ComplaintType, Gate0Evidence, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation, Gate1Material, Gate1Trial,
 )
+
+
+class GateApproval(models.Model):
+    food = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='gate_approvals')
+    stage = models.CharField(max_length=20,choices=STAGES)
+    role = models.CharField(max_length=80)
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True)
+    approved_at = models.DateTimeField(auto_now_add=True)
+    note = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['food','stage','role'],name='unique_gate_approval_role')]
+
+
+class ProcessPicture(models.Model):
+    food = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='pictures')
+    image = models.FileField(upload_to=activity_upload_path)
+    thumbnail = models.FileField(upload_to=activity_upload_path)
+    original_filename = models.CharField(max_length=255)
+    uploader = models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.SET_NULL,null=True)
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['uploaded_at', 'pk']

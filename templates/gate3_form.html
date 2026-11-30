@@ -1,10 +1,57 @@
+{% load static %}
 <section class="panel padded">
-  {% include 'gate3_time_lock.html' %}
   <h2>Gate 3 · 45 дахь өдрийн дүгнэлт</h2>
-  <form method="post">
+  <small>Launch GO дуусмагц бөглөх боломжтой. 45 хоног хүлээх шаардлагагүй.</small>
+  <form id="gate3-brief-form" method="post" data-gate3-review>
     {% csrf_token %}
-    {% include 'gate0_fields.html' with form=gate3form %}
-    {% if editable %}<button class="button" name="action" value="gate3_save">Хадгалах</button>{% endif %}
   </form>
-  {% include 'gate0_file_slots.html' with gate0slots=gate3slots %}
+    <fieldset class="gate0-identity gate3-timing">
+      <legend>Хугацаа</legend>
+      <small><em>Төлөвлөсөн хугацаандаа гарсан уу?</em></small>
+      {% include 'gate0_fields.html' with form=gate3form fields=gate3form.timing_fields form_id='gate3-brief-form' %}
+    </fieldset>
+    <fieldset class="gate0-identity gate3-sales">
+      <legend>Борлуулалт ба ашиг</legend>
+      <small><em>Зорилтоо биелүүлсэн үү?</em></small>
+      {% include 'gate0_fields.html' with form=gate3form fields=gate3form.sales_fields hide_form_messages=True form_id='gate3-brief-form' %}
+    </fieldset>
+    <fieldset class="gate0-identity gate3-quality" data-gate3-quality>
+      <legend>Чанар ба хэрэглэгч</legend>
+      <small><em>Хэрэглэгчид сэтгэл ханамжтай байна уу?</em></small>
+      <div class="gate0-fields">
+      {% for field in gate3form.quality_fields %}
+        {% include 'gate0_field.html' with form=gate3form form_id='gate3-brief-form' %}
+        {% if field.name == 'complaints_closed' %}{% for slot in gate3slots %}{% if slot.key == 'G3-F3' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}{% endif %}
+      {% endfor %}
+      </div>
+    </fieldset>
+    {% if gate3form.has_promotion %}
+    <fieldset class="gate0-identity gate3-promotion">
+      <legend>Урамшуулал</legend>
+      <small><em>Урамшуулал үр дүнтэй байсан уу?</em></small>
+      {% include 'gate0_fields.html' with form=gate3form fields=gate3form.promotion_fields hide_form_messages=True form_id='gate3-brief-form' %}
+    </fieldset>
+    {% endif %}
+    <fieldset class="gate0-identity gate3-lessons" data-gate3-lessons data-prior-status-issue="{{ gate3form.has_prior_status_issue|yesno:'true,false' }}">
+      <legend>Шалтгаан ба сургамж</legend>
+      <small><em>Яагаад ийм үр дүн гарсан, дараа нь юуг өөрөөр хийх вэ?</em></small>
+      {% include 'gate0_fields.html' with form=gate3form fields=gate3form.lesson_fields hide_form_messages=True form_id='gate3-brief-form' %}
+    </fieldset>
+    <fieldset class="gate0-identity gate3-decision" data-gate3-decision>
+      <legend>Шийдвэр ба шилжүүлэлт</legend>
+      <small><em>Цаашид юу хийх вэ?</em></small>
+      <div class="gate0-fields">
+        {% for field in gate3form.decision_fields %}{% include 'gate0_field.html' with form=gate3form form_id='gate3-brief-form' %}{% endfor %}
+        <div data-handover-file{% if gate3form.selected_decision != 'expand' and gate3form.selected_decision != 'continue' and gate3form.selected_decision != 'improve' %} hidden{% endif %}>
+          {% for slot in gate3slots %}{% if slot.key == 'G3-F4' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}
+        </div>
+      </div>
+    </fieldset>
+    {% include 'gate0_fields.html' with form=gate3form fields=gate3form.remaining_fields hide_form_messages=True form_id='gate3-brief-form' %}
+    {% if editable %}<button class="button" form="gate3-brief-form" name="action" value="gate3_save">Хадгалах</button>{% endif %}
 </section>
+<script src="{% static 'gate3-sales.js' %}?v=4" defer></script>
+<script src="{% static 'gate3-quality.js' %}?v=1" defer></script>
+{% if gate3form.has_promotion %}<script src="{% static 'gate3-promotion.js' %}?v=1" defer></script>{% endif %}
+<script src="{% static 'gate3-lessons.js' %}?v=1" defer></script>
+<script src="{% static 'gate3-decision.js' %}?v=1" defer></script>

@@ -43,7 +43,7 @@ document.addEventListener('DOMContentLoaded', () => {
       summary.textContent = selected.join(', ') || 'Сонгоно уу';
       summary.classList.toggle('placeholder', selected.length === 0);
       summary.setAttribute('aria-disabled', String(select.disabled));
-      add.hidden = select.disabled;
+      add.hidden = select.disabled || select.hasAttribute('data-fixed-choices');
     };
     add.addEventListener('click', () => {
       const action = Array.from(select.options).find(option => option.value === '__add_option__');
