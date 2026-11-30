@@ -142,6 +142,12 @@ html[data-theme=dark] .apsd-achievement[data-status=Green]{background:#253e30;co
 html[data-theme=dark] .apsd-achievement[data-status=Amber]{background:#493b1e;color:#ffe19b}
 html[data-theme=dark] .apsd-achievement[data-status=Red]{background:#4c2930;color:#ffb9c0}
 [data-launch-checkpoint] [data-checkpoint-actions],[data-launch-checkpoint] .gate0-file-slot{grid-column:1 / -1}
+.gate-approvals{list-style:none;padding:0;display:grid;gap:8px}
+.gate-approval{padding:10px 12px;border-radius:6px;font-weight:600}
+.gate-approval--pending{color:#922831;background:#fde3e5}
+.gate-approval--approved{color:#24582e;background:#e2f0d9}
+html[data-theme=dark] .gate-approval--pending{color:#ffb9c0;background:#4c2930}
+html[data-theme=dark] .gate-approval--approved{color:#b5e5bd;background:#253e30}
 .process-pictures{margin-bottom:22px}
 .process-pictures-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
 .process-pictures-heading h2{margin:0}

@@ -1,5 +1,5 @@
 <div class="gate-status">{% if food.completed %}Development complete{% elif food.review_status == 'draft' %}Preparing gate{% else %}Waiting for all three approvals{% endif %}</div>
-<ul>{% for approval in gate_approvals %}<li>{{ approval.role }}: {% if approval.approved %}Approved · {{ approval.approval.actor }}{% else %}Pending{% endif %}</li>{% endfor %}</ul>
+<ul class="gate-approvals">{% for approval in gate_approvals %}<li class="gate-approval {% if approval.approved %}gate-approval--approved{% else %}gate-approval--pending{% endif %}">{{ approval.role }}: {% if approval.approved %}Approved · {{ approval.approval.actor }}{% else %}Pending{% endif %}</li>{% endfor %}</ul>
 {% if not food.completed %}
 <p>Everyone can edit and save. Saving changes clears existing approvals.</p>
 <form method="post">{% csrf_token %}
