@@ -9,7 +9,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from .models import Food, Supplier, Ingredient, RecipeLine, Activity, Gate0File, Gate1File, Gate2File, Gate3File, STAGES
-from .workflow import context as gate_context, transition, GateAccessQuery, CATEGORY, PURCHASING, invalidate_approvals
+from .workflow import context as gate_context, transition, GateAccessQuery, invalidate_approvals
 from .forms import SupplierForm, IngredientForm, Gate1LineForm, Gate1PackagingForm
 from .gate0 import Gate0Form, initial_brief, save_brief, FILE_SLOTS, file_slots, save_slot_file
 from .gate1 import Gate1Form, initial_brief as initial_gate1, save_brief as save_gate1, FILE_SLOTS as GATE1_FILE_SLOTS, file_slots as gate1_file_slots, save_slot_file as save_gate1_file
@@ -21,9 +21,6 @@ from .pictures import ProcessPictureForm
 from .models import ProcessPicture
 from .db import write_transaction
 from .launch import checkpoint_cards,can_edit_checkpoint,checkpoint_slots,CheckpointForm,save_checkpoint,LaunchDecisionForm,save_launch_decision
-
-def allowed(user, role):
-    return user.is_authenticated
 
 @login_required
 def lessons(request):
@@ -268,28 +265,19 @@ def catalog(request,kind):
     formclass,model = (SupplierForm,Supplier) if supplier else (IngredientForm,Ingredient)
     form = formclass(request.POST or None)
     if request.method == 'POST':
-        if not allowed(request.user,PURCHASING): return HttpResponseForbidden('Худалдан авалтын багийн эрх шаардлагатай')
         if form.is_valid():
             form.save()
             return redirect(kind)
-    return render(request,'catalog.html',{'kind':kind,'catalog_title':'Нийлүүлэгчид' if supplier else 'Орц','add_title':'Нийлүүлэгч нэмэх' if supplier else 'Орц нэмэх','records':model.objects.all(),'form':form,'can_edit':allowed(request.user,PURCHASING)})
+    return render(request,'catalog.html',{'kind':kind,'catalog_title':'Нийлүүлэгчид' if supplier else 'Орц','add_title':'Нийлүүлэгч нэмэх' if supplier else 'Орц нэмэх','records':model.objects.all(),'form':form,'can_edit':request.user.is_authenticated})
 
 @login_required
 @require_http_methods(['GET'])
 def download_attachment(request,pk):
     activity = get_object_or_404(Activity.objects.select_related('gate0_file','gate1_file','gate2_file','gate3_file'),pk=pk)
-    gate0_file=getattr(activity,'gate0_file',None)
-    if gate0_file:
-        return attachment_response(gate0_file.file,gate0_file.original_filename)
-    gate1_file=getattr(activity,'gate1_file',None)
-    if gate1_file:
-        return attachment_response(gate1_file.file,gate1_file.original_filename)
-    gate2_file=getattr(activity,'gate2_file',None)
-    if gate2_file:
-        return attachment_response(gate2_file.file,gate2_file.original_filename)
-    gate3_file=getattr(activity,'gate3_file',None)
-    if gate3_file:
-        return attachment_response(gate3_file.file,gate3_file.original_filename)
+    for relation in ('gate0_file', 'gate1_file', 'gate2_file', 'gate3_file'):
+        uploaded = getattr(activity, relation, None)
+        if uploaded:
+            return attachment_response(uploaded.file, uploaded.original_filename)
     return attachment_response(activity.attachment,activity.attachment_name)
 
 

@@ -1,5 +1,4 @@
 """Gate 0 brief: free-text fields until data types and rules are agreed."""
-from django import forms
 
 FIELDS = [
     ('1.1','product_name','Бүтээгдэхүүний нэр'),

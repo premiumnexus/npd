@@ -3,7 +3,6 @@
 The field declarations are deliberately static: the schema must not depend on
 form construction, runtime dropdown choices, or database contents.
 """
-from decimal import Decimal
 from pathlib import PurePosixPath
 import uuid
 

@@ -1,5 +1,4 @@
 """Gate 2 inputs; data types and business rules will be defined later."""
-from django import forms
 from django.db import transaction
 
 FIELDS = [

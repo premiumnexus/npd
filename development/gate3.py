@@ -1,5 +1,4 @@
 """Gate 3 review fields; types and business rules will be defined later."""
-from django import forms
 from django.db import transaction
 
 FIELDS = [

@@ -1,5 +1,4 @@
 """Gate 1 inputs, with data types and validation to be agreed later."""
-from django import forms
 from django.db import transaction
 
 FIELDS = [
