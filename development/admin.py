@@ -88,6 +88,14 @@ for model,singular,plural in [
 class FoodAdmin(admin.ModelAdmin):
     readonly_fields = ['stage', 'review_status', 'completed']
 
+    def get_deleted_objects(self, objs, request):
+        deleted_objects, model_count, perms_needed, protected = super().get_deleted_objects(objs, request)
+        if request.user.is_superuser:
+            # Allow deleting an entire development, including its read-only audit
+            # and upload records. Their standalone admin deletion stays disabled.
+            perms_needed = set()
+        return deleted_objects, model_count, perms_needed, protected
+
     def has_add_permission(self, request):
         return False
 
