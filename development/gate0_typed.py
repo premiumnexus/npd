@@ -16,6 +16,7 @@ class DaypartChoiceField(forms.MultipleChoiceField):
 
 class Gate0Form(forms.Form):
     identity_keys = ('product_name', 'product_type', 'category', 'subcategory', 'product_role', 'planned_launch_date')
+    lto_keys = ('lto_start_date', 'lto_end_date')
     customer_keys = ('customer_segment', 'target_customer_occasion', 'daypart', 'evidence')
     pricing_keys = ('competitor_benchmark', 'target_shelf_price', 'vat_percent', 'cu_margin', 'vendor_rebate', 'vendor_margin', 'price_excl_vat', 'max_invoice_price', 'cu_total_margin', 'cogs_limit')
     sales_keys = ('analog_skus_sales_target', 'target_units_store_day', 'store_scope', 'store_cluster', 'store_count', 'cannibalisation', 'day45_writeoff_percent', 'day45_margin_percent')
@@ -25,7 +26,7 @@ class Gate0Form(forms.Form):
 
     @property
     def identity_fields(self):
-        return [self[key] for key in self.identity_keys]
+        return [self[key] for key in self.identity_keys[:-1] + self.lto_keys + self.identity_keys[-1:]]
 
     @property
     def customer_fields(self):
@@ -61,7 +62,7 @@ class Gate0Form(forms.Form):
 
     @property
     def remaining_fields(self):
-        return [field for field in self if field.name not in self.identity_keys + self.customer_keys + self.pricing_keys + self.sales_keys + self.supply_keys + self.safety_keys]
+        return [field for field in self if field.name not in self.identity_keys + self.lto_keys + self.customer_keys + self.pricing_keys + self.sales_keys + self.supply_keys + self.safety_keys]
 
     def __init__(self,*args,food=None,submission=False,**kwargs):
         super().__init__(*args,**kwargs)
@@ -104,6 +105,12 @@ class Gate0Form(forms.Form):
         add('improvement_reason','Юу өөрчлөх, яагаад өөрчлөх тайлбар','0.3',text())
         add('product_role','Бүтээгдэхүүний үүрэг','0.4',enum(choices('product_role'),required))
         self.fields['product_role'].help_text+=' Тайлан, шүүлтэд ашиглана. Ашгийн тооцоонд нөлөөлөхгүй.'
+        role=self.data.get('product_role') if self.is_bound else self.initial.get('product_role')
+        is_lto=str(role or '').strip().lower()=='lto'
+        for key,label,lto_number in [('lto_start_date','эхлэх','1.5.1'),('lto_end_date','дуусах','1.5.2')]:
+            add(key,label,lto_number,forms.DateField(required=False,widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date','data-lto-date':True})))
+            self.fields[key].frontend_hidden=not is_lto
+            self.fields[key].disabled=not is_lto
         add('customer_segment','Зорилтот хэрэглэгчийн сегмент','2.1',enum(choices('segment'),required))
         add('daypart','Хэрэглээний үе','2.3',DaypartChoiceField(choices=[('morning','Өглөө'),('lunch','Өдөр'),('evening','Орой'),('late','Шөнө')],required=required,widget=forms.SelectMultiple(attrs={'data-multiselect':True})))
         add('target_customer_occasion','Зорилтот хэрэглэгч, хэрэглээний тайлбар','2.2',text())
@@ -187,6 +194,12 @@ class Gate0Form(forms.Form):
 
     def clean(self):
         data=super().clean()
+        if str(data.get('product_role') or '').strip().lower()!='lto':
+            for key in self.lto_keys: data[key]=None
+        else:
+            start,end=data.get('lto_start_date'),data.get('lto_end_date')
+            if start and end and end<start:
+                self.add_error('lto_end_date','Дуусах огноо эхлэх огнооноос өмнө байж болохгүй.')
         first_evidence=next(iter(data.get('evidence') or []),{})
         from .models import Gate0File
         for key,slot in [('evidence','G0-F1'),('competitor_benchmark','G0-F2'),('analog_skus_sales_target','G0-F4')]:

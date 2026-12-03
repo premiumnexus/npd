@@ -42,6 +42,8 @@ class Gate0(GateRecord):
     subcategory = models.CharField('Дэд ангилал', null=True, blank=True, max_length=200)
     improvement_reason = models.TextField('Юу өөрчлөх, яагаад өөрчлөх тайлбар', null=True, blank=True)
     product_role = models.CharField('Бүтээгдэхүүний үүрэг', null=True, blank=True, max_length=200)
+    lto_start_date = models.DateField('эхлэх', null=True, blank=True)
+    lto_end_date = models.DateField('дуусах', null=True, blank=True)
     customer_segment = models.CharField('Зорилтот хэрэглэгчийн сегмент', null=True, blank=True, max_length=200)
     target_customer_occasion = models.TextField('Зорилтот хэрэглэгч, хэрэглээний тайлбар', null=True, blank=True)
     customer_need_evidence = models.TextField('Хэрэглээний нотолгоо', null=True, blank=True)
