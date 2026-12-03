@@ -150,4 +150,6 @@ def transition(user,food,action,note,role=None):
     food.save()
     activity=Activity.objects.create(food=food,actor=user,text=description+(' - '+note if note else ''))
     from .timing import record_transition
-    record_transition(food,user,action,previous_stage,previous_review,activity)
+    event=record_transition(food,user,action,previous_stage,previous_review,activity)
+    from .notifications import queue_gate_notifications
+    queue_gate_notifications(event)

@@ -219,6 +219,8 @@ See [the database guide](docs/database.md) for relationships and SQL examples. K
 
 ## Configuration and deployment
 
+Gate approval and next-gate emails support SMTP with dynamic recipients from user personal information. See [email setup](docs/email-notifications.md) for SMTP variables, the required email worker, delivery retries and verification. Notifications are disabled until configured.
+
 See [production handoff](docs/production-handoff.md) for the ordered developer and sysadmin steps, remaining release work and acceptance checks for the LAN-only Linux deployment.
 
 The stack is Django 4.2.30 and Django REST Framework 3.15.2. PostgreSQL is the default database; its Psycopg driver is in `requirements.txt`. Local SQLite dependencies are in `requirements-local.txt`. The application uses server-rendered templates, static CSS/JavaScript, Django sessions and Django admin.

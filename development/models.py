@@ -395,6 +395,22 @@ class GateApproval(models.Model):
         constraints = [models.UniqueConstraint(fields=['food','stage','role'],name='unique_gate_approval_role')]
 
 
+class EmailNotification(models.Model):
+    event = models.ForeignKey(GateTransition, on_delete=models.CASCADE, related_name='email_notifications')
+    recipient = models.EmailField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    last_error = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['pk']
+        constraints = [models.UniqueConstraint(fields=['event', 'recipient'], name='unique_event_email_recipient')]
+
+
 class ProcessPicture(models.Model):
     food = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='pictures')
     image = models.FileField(upload_to=activity_upload_path)

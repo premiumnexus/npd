@@ -8,6 +8,19 @@ from .models import Food, Supplier, Ingredient, RecipeLine, Activity, Gate0, Gat
 from .forms import LABELS
 from .models import TargetCostingSettings
 from .models import SharedDropdownOption
+from .models import EmailNotification
+
+
+@admin.register(EmailNotification)
+class EmailNotificationAdmin(admin.ModelAdmin):
+    list_display = ['id', 'event', 'recipient', 'sent_at', 'attempts', 'next_attempt_at', 'last_error']
+    list_filter = ['sent_at']
+    search_fields = ['recipient', 'subject']
+    readonly_fields = [field.name for field in EmailNotification._meta.fields]
+
+    def has_add_permission(self, request): return False
+    def has_delete_permission(self, request, obj=None): return False
+
 from .models import Gate0File, Gate1File, Gate2File, Gate3File
 from .models import (
     GateDataArchive, Gate0ImprovementReason, Gate0Daypart, Gate0Allergen,
