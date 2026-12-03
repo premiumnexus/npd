@@ -594,7 +594,7 @@ class DevelopmentTests(TestCase):
         self.assertTrue(form.delay_reason_recommended)
         self.assertEqual(form.cleaned_data['sales_difference'],2)
         self.assertEqual(form.cleaned_data['sales_attainment_percent'],120)
-        expected_margin=(Decimal('30')-self.food.unit_cost).quantize(Decimal('0.01'))
+        expected_margin=Decimal('0.00')  # Gate 2 2.8 (30%) minus Gate 0 3.9 (30%).
         self.assertEqual(form.cleaned_data['margin_after_writeoff'],expected_margin)
         self.assertEqual(form.cleaned_data['margin_difference'],expected_margin-30)
         self.assertEqual(form.cleaned_data['writeoff_difference'],2)

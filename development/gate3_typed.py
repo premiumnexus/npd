@@ -67,9 +67,9 @@ def derived_values(food,data):
         'launch_delay_reason':launch.get('launch_date_change_reason') or '',
     }
     front_margin=decimal(launch.get('front_margin_percent'))
-    gate2_cogs=decimal(launch.get('final_cogs_invoice_price'))
-    result['margin_after_writeoff']=((front_margin-gate2_cogs).quantize(Decimal('0.01'))
-                                     if front_margin is not None and gate2_cogs is not None else None)
+    total_margin=decimal(original.get('cu_total_margin'))
+    result['margin_after_writeoff']=((front_margin-total_margin).quantize(Decimal('0.01'))
+                                     if front_margin is not None and total_margin is not None else None)
     has_promotion=launch.get('marketing_has_promotion')=='yes'
     promotion_cost=decimal(launch.get('marketing_budget')) if has_promotion else None
     promotion_profit=decimal(data.get('promotion_incremental_profit'))
@@ -183,8 +183,8 @@ class Gate3Form(forms.Form):
         self.fields['sales_performance'].help_text+=' Ногоон ≥100%, Шар ≥80% ба <100%, Улаан <80%. Зөрүү = бодит − зорилт.'
         add('writeoff_percent_of_cost','45 хоногийн бодит акт %','2.4',number(0,100))
         add('writeoff_target','Акт зорилт (Gate 2 7.2-оос)','2.5',readonly())
-        add('margin_after_writeoff','Бодит актын дараах ашиг % (= Gate 2 2.8 − Gate 2 2.4)','2.6',readonly())
-        self.fields['margin_after_writeoff'].help_text+=' Автоматаар тооцоолно: Gate 2 2.8 − Gate 2 2.4.'
+        add('margin_after_writeoff','Бодит актын дараах ашиг % (= Gate 2 2.8 − Gate 0 3.9)','2.6',readonly())
+        self.fields['margin_after_writeoff'].help_text+=' Автоматаар тооцоолно: Gate 2 2.8 − Gate 0 3.9.'
         add('margin_target','Ашгийн зорилт (Gate 2 7.3-аас)','2.7',readonly())
         add('availability','Бараагүй байсан дэлгүүр-хоног (%)','2.8',number(0,100))
         self.fields['availability'].help_text+=' Энэ нь бараа тасарсан дэлгүүр-хоногийн хувь юм.'
