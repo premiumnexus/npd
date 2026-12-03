@@ -9,7 +9,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from .models import Food, Supplier, Ingredient, RecipeLine, Activity, Gate0File, Gate1File, Gate2File, Gate3File, STAGES
-from .workflow import context as gate_context, transition, GateAccessQuery, invalidate_approvals
+from .workflow import context as gate_context, transition, GateAccessQuery, invalidate_approvals, submission_form
 from .forms import SupplierForm, IngredientForm, Gate1LineForm, Gate1PackagingForm
 from .gate0 import Gate0Form, initial_brief, save_brief, FILE_SLOTS, file_slots, save_slot_file
 from .gate1 import Gate1Form, initial_brief as initial_gate1, save_brief as save_gate1, FILE_SLOTS as GATE1_FILE_SLOTS, file_slots as gate1_file_slots, save_slot_file as save_gate1_file
@@ -110,6 +110,7 @@ def detail(request,pk):
         for field in gate2form.fields.values(): field.disabled = field.disabled or not editable
         for field in gate1form.fields.values(): field.disabled = field.disabled or not editable
         for field in gate0form.fields.values(): field.disabled = field.disabled or not editable
+        submit_errors=[]
         def render_page(checkpoint_error=None):
             cards=checkpoint_cards(request.user,food)
             if not viewing_current:
@@ -122,7 +123,7 @@ def detail(request,pk):
                         card['form']=checkpoint_error['form']
                         for upload in card['upload_fields']:
                             upload['field']=card['form'][upload['field'].name]
-            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'pictures':food.pictures.all(),'picture_form':picture_form,'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,**rights})
+            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'pictures':food.pictures.all(),'picture_form':picture_form,'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,'submit_errors':submit_errors,**rights})
         if request.method == 'POST':
             action = request.POST.get('action')
             if action == 'picture_upload':
@@ -160,6 +161,21 @@ def detail(request,pk):
                 if comment: Activity.objects.create(food=food,actor=request.user,text=comment[:2000])
             elif action in ['submit','qa_accept','approve','return','escalate']:
                 error = transition(request.user,food,action,request.POST.get('note','').strip()[:1000],role=request.POST.get('approval_role'))
+                checked = submission_form(food) if error and action=='submit' else None
+                if checked is not None and not checked.is_valid():
+                    # Show each missing value under its own field instead of one long notice.
+                    for name,field in checked.fields.items():
+                        field.disabled = field.disabled or not editable
+                        if name in checked.errors and getattr(field,'frontend_hidden',False):
+                            submit_errors.extend('%s: %s' % (field.label,item) for item in checked.errors[name])
+                    submit_errors.extend(checked.non_field_errors())
+                    submit_errors.extend('%s: %s' % (key,item) for key,errors in checked.errors.items() if key!='__all__' and key not in checked.fields for item in errors)
+                    if checked.errors: submit_errors.insert(0,'Заавал бөглөх талбаруудыг бөглөнө үү.')
+                    if food.stage=='gate0': gate0form=checked
+                    elif food.stage=='gate1': gate1form=checked
+                    elif food.stage=='gate2': gate2form=checked
+                    else: gate3form=checked
+                    return render_page()
                 if error: messages.error(request,error)
             elif action == 'checkpoint_save':
                 try: day=int(request.POST.get('day',''))

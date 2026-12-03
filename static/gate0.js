@@ -78,3 +78,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+document.addEventListener('DOMContentLoaded',()=>{
+  // After a failed submit, bring the first missing field into view.
+  const first=document.querySelector('.gate0-field--error:not([hidden])');
+  if(first) first.scrollIntoView({block:'center'});
+});

@@ -175,3 +175,9 @@ html[data-theme=dark] .gate-approval--approved{color:#b5e5bd;background:#253e30}
 .brand{gap:12px;letter-spacing:0}
 .brand-logo{display:block;width:76px;height:auto;flex-shrink:0}
 @media(max-width:1100px){.brand{gap:10px}.brand-logo{width:64px}.brand span{font-size:11px;letter-spacing:1px;padding-left:12px}}
+.gate0-field .errorlist{list-style:none;padding:0;margin:5px 0 0;font-size:11px;color:#c62828}
+.gate0-field--error :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){border-color:#c62828}
+.submit-errors{list-style:none;padding:0;margin:8px 0 0;font-size:11px;color:#c62828}
+.submit-errors li+li{margin-top:4px}
+html[data-theme=dark] .gate0-field .errorlist,html[data-theme=dark] .submit-errors{color:#ff9ca5}
+html[data-theme=dark] .gate0-field--error :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){border-color:#ff9ca5}

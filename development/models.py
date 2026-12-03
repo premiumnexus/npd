@@ -149,7 +149,7 @@ class Food(models.Model):
     @property
     def role_label(self):
         from .workflow import required_approval_roles
-        return 'All users · %s approvals required' % len(required_approval_roles(self.stage))
+        return 'Бүх хэрэглэгч · %s зөвшөөрөл шаардлагатай' % len(required_approval_roles(self.stage))
     def __str__(self): return self.name
 
 class LaunchDecision(models.Model):

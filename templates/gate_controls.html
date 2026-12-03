@@ -4,7 +4,7 @@
 <p>Everyone can edit and save. Saving changes clears existing approvals.</p>
 <form method="post">{% csrf_token %}
 <textarea name="note" placeholder="Decision note (required when returning)" maxlength="1000" aria-label="Decision note"></textarea>
-{% if can_submit %}<button class="button full" name="action" value="submit">Submit for {{ required_approval_count }} approvals</button>{% endif %}
+{% if can_submit %}<button class="button full" name="action" value="submit">Submit for {{ required_approval_count }} approvals</button>{% if submit_errors %}<ul class="submit-errors" role="alert">{% for item in submit_errors %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}{% endif %}
 {% if can_decide %}<label>Approval role<select name="approval_role">{% for role in approval_roles %}<option value="{{ role }}">{{ role }}</option>{% endfor %}</select></label><button class="button full" name="action" value="approve">Approve this gate</button>{% endif %}
 {% if can_return %}<button class="secondary full" name="action" value="return">Return for changes</button>{% endif %}
 </form>{% endif %}

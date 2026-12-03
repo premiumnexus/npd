@@ -63,31 +63,40 @@ def invalidate_approvals(food):
     food.gate_approvals.filter(stage=food.stage).delete()
 
 
+REQUIRED_MESSAGE='Заавал бөглөх ёстой'
+
+
+def submission_form(food):
+    """Bind the saved gate data to its form in submission mode (Gate 0-3 only)."""
+    if food.stage == 'gate0': from .gate0 import Gate0Form as form_class,initial_brief
+    elif food.stage == 'gate1': from .gate1 import Gate1Form as form_class,initial_brief
+    elif food.stage == 'gate2': from .gate2 import Gate2Form as form_class,initial_brief
+    elif food.stage == 'gate3': from .gate3 import Gate3Form as form_class,initial_brief
+    else: return None
+    saved=initial_brief(food)
+    form=form_class(saved,initial=saved,food=food,submission=True)
+    for field in form.fields.values():
+        field.error_messages={**field.error_messages,'required':REQUIRED_MESSAGE}
+    return form
+
+
 def validate_gate(user,food):
     if food.stage == 'gate0':
-        from .gate0 import Gate0Form,initial_brief
         from django.utils import timezone
-        saved=initial_brief(food)
-        validation=Gate0Form(saved,initial=saved,food=food,submission=True)
+        validation=submission_form(food)
         if not validation.is_valid():
             return 'Оруулсан мэдээллийн төрлийг шалгана уу: '+ '; '.join('%s: %s' % (validation.fields[key].label if key in validation.fields else key,', '.join(errors)) for key,errors in validation.errors.items())
         if not food.gate0_submitted_at: food.gate0_submitted_at=timezone.now()
     elif food.stage == 'gate1':
-        from .gate1 import Gate1Form,initial_brief
-        saved=initial_brief(food)
-        validation=Gate1Form(saved,initial=saved,food=food,submission=True)
+        validation=submission_form(food)
         if not validation.is_valid():
             return 'Оруулсан мэдээллийг шалгана уу: '+ '; '.join('%s: %s' % (validation.fields[key].label if key in validation.fields else 'Жор ба өртөг',', '.join(errors)) for key,errors in validation.errors.items())
     elif food.stage == 'gate2':
-        from .gate2 import Gate2Form,initial_brief
-        saved=initial_brief(food)
-        validation=Gate2Form(saved,initial=saved,food=food,submission=True)
+        validation=submission_form(food)
         if not validation.is_valid():
             return 'Оруулсан мэдээллийг шалгана уу: '+ '; '.join('%s: %s' % (validation.fields[key].label if key in validation.fields else 'Gate 2',', '.join(errors)) for key,errors in validation.errors.items())
     elif food.stage == 'gate3':
-        from .gate3 import Gate3Form,initial_brief
-        saved=initial_brief(food)
-        validation=Gate3Form(saved,initial=saved,food=food,submission=True)
+        validation=submission_form(food)
         if not validation.is_valid():
             return 'Оруулсан мэдээллийн төрлийг шалгана уу: '+ '; '.join('%s: %s' % (validation.fields[key].label if key in validation.fields else key,', '.join(errors)) for key,errors in validation.errors.items())
     elif food.stage == 'launch':

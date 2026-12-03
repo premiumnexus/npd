@@ -139,6 +139,22 @@ class Gate0PricingTests(TestCase):
         self.food.refresh_from_db()
         self.assertEqual(self.food.review_status,'manager')
 
+    def test_failed_submit_marks_each_missing_field_inline_without_notice(self):
+        complete={key:value for key,value in valid_gate0().items() if key in Gate0Form.required_keys}
+        save_brief(self.food,{**complete,'cu_margin':''})
+        response=self.client.post('/food/%s/'%self.food.pk,{'action':'submit'})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.context['gate0form'].errors['cu_margin'],['Заавал бөглөх ёстой'])
+        html=response.content.decode()
+        self.assertEqual(html.count('gate0-field--error'),1)
+        self.assertIn('Заавал бөглөх ёстой',html)
+        self.assertIn('class="submit-errors"',html)
+        self.assertNotIn('class="notice"',html)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.review_status,'draft')
+        # A plain page view shows no submit errors.
+        self.assertNotIn('Заавал бөглөх ёстой',self.client.get('/food/%s/'%self.food.pk).content.decode())
+
     def test_inline_benchmark_upload_and_history_on_creation_and_edit(self):
         response=self.client.post('/food/new/',{'G0-F2':SimpleUploadedFile('benchmark.pdf',b'original')})
         self.assertEqual(response.status_code,302)
