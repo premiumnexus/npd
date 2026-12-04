@@ -509,7 +509,7 @@ class Migration(migrations.Migration):
                 ('vendor_margin', models.DecimalField(blank=True, decimal_places=2, max_digits=14, null=True, validators=[django.core.validators.MinValueValidator(0), django.core.validators.MaxValueValidator(60)], verbose_name='Нийлүүлэгчийн ашгийн хувь')),
                 ('vat_percent', models.DecimalField(blank=True, decimal_places=18, max_digits=40, null=True, verbose_name='VAT / НӨАТ (%)')),
                 ('price_excl_vat', models.DecimalField(blank=True, decimal_places=18, max_digits=40, null=True, verbose_name='НӨАТ-гүй үнэ (₮)')),
-                ('max_invoice_price', models.DecimalField(blank=True, decimal_places=18, max_digits=40, null=True, verbose_name='Нийлүүлэгчийн нэхэмжлэхийн дээд үнэ (₮)')),
+                ('max_invoice_price', models.DecimalField(blank=True, decimal_places=18, max_digits=40, null=True, verbose_name='Нийлүүлэгчийн нийлүүлэх дээд үнэ(₮)')),
                 ('cogs_limit', models.DecimalField(blank=True, decimal_places=18, max_digits=40, null=True, verbose_name='COGS-ийн дээд хязгаар (₮)')),
                 ('cu_total_margin', models.DecimalField(blank=True, decimal_places=18, max_digits=40, null=True, verbose_name='Rebate орсон CU нийт ашгийн хувь (%)')),
                 ('target_units_store_day', models.DecimalField(blank=True, decimal_places=2, max_digits=14, null=True, validators=[django.core.validators.MinValueValidator(0)], verbose_name='Зорилтот APSD (ширхэг / дэлгүүр / өдөр)')),

@@ -20,7 +20,7 @@ class Gate1ProductionTests(TestCase):
         ingredient=Ingredient.objects.create(name='Ingredient',supplier=supplier,unit='kg',price=1000)
         RecipeLine.objects.create(food=self.food,ingredient=ingredient,quantity='.1',yield_factor=1,unit_price=1000)
         self.url='/food/%s/'%self.food.pk
-        self.complete={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24'}
+        self.complete={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
 
     def test_section_order_labels_numbers_and_conditional_stars(self):
         for constraint,visible,hidden in [('no',3,1),('yes',4,0)]:

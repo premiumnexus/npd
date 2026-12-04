@@ -57,7 +57,7 @@ class Gate1TastingTests(TestCase):
             self.assertFalse(parser.nested)
 
     def test_required_fields_and_conditional_requirements_preserve_partial_drafts(self):
-        base={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24'}
+        base={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
         self.assertTrue(Gate1Form(base,food=self.food,submission=True).is_valid())
         self.assertTrue(Gate1Form({'consumer_test':'10'},food=self.food).is_valid())
         complete={**base,'consumer_test':'10','consumer_liking':'7','consumer_would_buy_percent':'0'}
@@ -82,13 +82,13 @@ class Gate1TastingTests(TestCase):
         self.client.post(self.url,{'action':'submit'})
         self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
-    def test_relocated_file_slots_preserve_history_downloads_and_review_locks(self):
+    def test_relocated_file_slots_preserve_history_downloads_and_completion_locks(self):
         for key in ('G1-F1','G1-F2'):
             for version in range(2):
                 response=self.client.post(self.url,{'action':'slot_upload','slot':key,
                     'slot_file':SimpleUploadedFile('%s-%s.pdf'%(key,version),b'file content')})
                 self.assertEqual(response.status_code,302)
-        self.food.review_status='manager';self.food.save()
+        self.food.completed=True;self.food.save()
         html=self.client.get(self.url).content.decode()
         group=html.split('<fieldset class="gate0-identity gate1-tasting"',1)[1].split('</fieldset>',1)[0]
         for item in self.food.gate1_files.all():

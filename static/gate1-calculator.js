@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded',()=>{
       const grams=Number(add.querySelector('[name="net_grams"]').value);
       const factor=Number(add.querySelector('[name="yield_factor"]').value || 1);
       const rate=price.value===''?Number(prices()[ingredient.value]):Number(price.value);
-      const valid=add.checkValidity() && factor>=0.01 && factor<=1 && Number.isFinite(rate);
+      const valid=Array.from(add.elements).every(field=>!field.willValidate || field.validity.valid) && factor>=0.01 && factor<=1 && Number.isFinite(rate);
       add.querySelector('[data-new-line-cost]').textContent=valid?'₮'+(grams/1000/factor*rate).toFixed(0):'—';
     };
     ingredient.addEventListener('change',()=>{price.value=prices()[ingredient.value] || '';preview();});

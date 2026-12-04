@@ -30,6 +30,10 @@ FIELDS = [
     ('6.7','shelf_life_test_plan','Лаборатори'),
     ('6.8','shelf_life_test_days','Туршилтын хугацаа (хоног)'),
     ('6.9','shelf_life_result_due','Үр дүн гарах огноо'),
+    ('6.11','first_food_safety_risk','Харшил үүсгэгч'),
+    ('6.12','high_risk_inputs','Өндөр эрсдэлтэй орц'),
+    ('6.13','shelf_life_hours','Хадгалах хугацаа (цаг)'),
+    ('6.14','technical_risk_measure','Шинжилгээ, хэмжилтээр шалгах технологийн эрсдэл'),
     ('5.1','packaging_label_concept','Савлагаа (одоо байгаа эсвэл шинэ)'),
     ('5.2','packaging_unit_price','Нэгжийн үнэ (₮)'),
     ('5.3','pack_material','Савлагааны материал'),
@@ -59,7 +63,7 @@ FILE_SLOTS = [
 def file_slots(food):
     files=list(food.gate1_files.select_related('uploader'))
     marketing_files=list(food.activities.filter(attachment_stage='gate1',attachment_slot='G1-F10').select_related('actor').order_by('-created','-pk'))
-    return [{'key':key,'label':label,'number':{'G1-F1':'2.3','G1-F2':'2.7','G1-F3':'1.13','G1-F4':'3.1','G1-F5':'6.6','G1-F6':'6.10','G1-F7':'5.7','G1-F10':'7.4'}.get(key,key),'inline':key in ('G1-F1','G1-F2','G1-F3','G1-F4','G1-F5','G1-F6','G1-F7','G1-F8','G1-F9','G1-F10'),'files':marketing_files if key=='G1-F10' else [item for item in files if item.slot_code==key]} for key,label in FILE_SLOTS]
+    return [{'key':key,'label':label,'number':{'G1-F1':'2.3','G1-F2':'2.7','G1-F3':'1.13','G1-F4':'3.1','G1-F5':'6.6','G1-F6':'6.10','G1-F7':'5.7','G1-F8':'7.5','G1-F10':'7.4'}.get(key,key),'inline':key in ('G1-F1','G1-F2','G1-F3','G1-F4','G1-F5','G1-F6','G1-F7','G1-F8','G1-F9','G1-F10'),'files':marketing_files if key=='G1-F10' else [item for item in files if item.slot_code==key]} for key,label in FILE_SLOTS]
 
 @transaction.atomic
 def save_slot_file(food,user,key,uploaded):

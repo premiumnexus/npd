@@ -12,6 +12,17 @@ from .models import Food
 
 
 class Gate0SalesTests(TestCase):
+    def test_analog_apsd_accepts_and_persists_short_text(self):
+        from .gate0_rows import AnalogRow
+        field=AnalogRow.base_fields['units_per_store_day']
+        self.assertEqual(field.label,'APSD')
+        self.assertEqual(field.widget.input_type,'text')
+        for value in ('10–15','Pending','12.50'):
+            form=Gate0Form({'analog_skus_sales_target':[{'sku':'Example','units_per_store_day':value}]})
+            self.assertTrue(form.is_valid(),form.errors)
+            save_brief(self.food,form.cleaned_data)
+            self.assertEqual(initial_brief(self.food)['analog_skus_sales_target'][0]['units_per_store_day'],value)
+
     def setUp(self):
         self.media=tempfile.TemporaryDirectory()
         self.addCleanup(self.media.cleanup)

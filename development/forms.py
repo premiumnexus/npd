@@ -48,6 +48,8 @@ class Gate1LineForm(MongolianModelForm):
         ingredient.widget = AddableSelect(attrs=ingredient.widget.attrs, choices=ingredient.choices)
         ingredient.widget.attrs.update({'data-options-url': reverse('add_dropdown_option'),
             'data-option-stage': stage, 'data-option-field': 'recipe_ingredient'})
+        if stage == 'gate1':
+            ingredient.widget.attrs['data-searchable-select']=''
         self.fields['yield_factor'].required=False
         self.fields['unit_price'].required=False
         self.fields['net_grams'].label='Нэг бүтээгдэхүүнд орох цэвэр жин (г)'

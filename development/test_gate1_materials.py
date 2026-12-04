@@ -42,7 +42,9 @@ class Gate1MaterialSectionTests(TestCase):
         self.assertIn('name="%s-__prefix__-file"'%PREFIX,group)
         self.assertNotIn('id="file-G1-F4"',html)
         self.assertNotIn('class="required-star"',group)
-        self.assertLess(html.index('<legend>Амт ба хэрэглэгч</legend>'),html.index('<legend>Түүхий эд</legend>'))
+        sections=('Түүхий эд','Савлагаа','Жор ба өртөг','Амт ба хэрэглэгч','Үйлдвэрлэл','Хүнсний аюулгүй байдал ба хадгалалт','Нэвтрүүлэлтийн маркетинг')
+        positions=[html.index('<legend>%s</legend>'%section) for section in sections]
+        self.assertEqual(positions,sorted(positions))
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
         controls=MaterialControlParser();controls.feed(group)
         self.assertTrue(controls.controls)

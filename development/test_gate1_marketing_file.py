@@ -43,7 +43,7 @@ class Gate1MarketingFileTests(TestCase):
         group=html.split('<fieldset class="gate0-identity gate1-marketing"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Нэвтрүүлэлтийн маркетинг</legend>',group)
         self.assertIn('<small><em>Хэрэглэгчид юу гэж хэлэх вэ?</em></small>',group)
-        positions=[group.index('class="field-number">7.%s</span>'%number) for number in range(1,5)]
+        positions=[group.index('class="field-number">7.%s</span>'%number) for number in range(1,6)]
         self.assertEqual(positions,sorted(positions))
         self.assertLess(html.index('<legend>Хүнсний аюулгүй байдал ба хадгалалт</legend>'),html.index('<legend>Нэвтрүүлэлтийн маркетинг</legend>'))
         self.assertEqual(html.count('id="file-G1-F10"'),1)

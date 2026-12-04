@@ -52,11 +52,10 @@ class Gate0(GateRecord):
     target_shelf_price = models.BigIntegerField('Зорилтот тавиурын үнэ (НӨАТ-тай, ₮)', null=True, blank=True, validators=[MinValueValidator(1)])
     cu_margin = models.DecimalField('CU-ийн ашгийн хувь', null=True, blank=True, max_digits=14, decimal_places=1, validators=[MinValueValidator(0), MaxValueValidator(60)])
     vendor_rebate = models.DecimalField('Rebate (буцаан олголт) %', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0), MaxValueValidator(30)])
-    producer = models.CharField('Үйлдвэрлэгч', null=True, blank=True, max_length=200)
     vendor_margin = models.DecimalField('Нийлүүлэгчийн ашгийн хувь', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0), MaxValueValidator(60)])
     vat_percent = models.DecimalField('VAT / НӨАТ (%)', null=True, blank=True, max_digits=40, decimal_places=18)
     price_excl_vat = models.DecimalField('НӨАТ-гүй үнэ (₮)', null=True, blank=True, max_digits=40, decimal_places=18)
-    max_invoice_price = models.DecimalField('Нийлүүлэгчийн нэхэмжлэхийн дээд үнэ (₮)', null=True, blank=True, max_digits=40, decimal_places=18)
+    max_invoice_price = models.DecimalField('Нийлүүлэгчийн нийлүүлэх дээд үнэ(₮)', null=True, blank=True, max_digits=40, decimal_places=18)
     cogs_limit = models.DecimalField('COGS-ийн дээд хязгаар (₮)', null=True, blank=True, max_digits=40, decimal_places=18)
     cu_total_margin = models.DecimalField('Rebate орсон CU нийт ашгийн хувь (%)', null=True, blank=True, max_digits=40, decimal_places=18)
     target_units_store_day = models.DecimalField('Зорилтот APSD (ширхэг / дэлгүүр / өдөр)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0)])
@@ -85,6 +84,8 @@ class Gate0(GateRecord):
 
 
 class Gate1(GateRecord):
+    shelf_life_hours = models.BigIntegerField('Хадгалах хугацаа (цаг)', null=True, blank=True, validators=[MinValueValidator(1)])
+    technical_risk_measure = models.TextField('Шинжилгээ, хэмжилтээр шалгах технологийн эрсдэл', null=True, blank=True)
     recipe_version_internal_tasting = models.BigIntegerField('Жорын хувилбарын дугаар', null=True, blank=True, validators=[MinValueValidator(1)])
     tasting_score = models.DecimalField('Дотоод амталгааны үнэлгээ (1–5)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(1), MaxValueValidator(5)])
     taster_count = models.BigIntegerField('Амтлагчдын тоо (оруулбал 5-аас доошгүй)', null=True, blank=True, validators=[MinValueValidator(5)])
@@ -283,6 +284,18 @@ class Gate0ImprovementReason(OrderedGateItem):
         )]
 
 
+class Gate0Producer(OrderedGateItem):
+    gate = models.ForeignKey(
+        'Gate0', on_delete=models.CASCADE, db_column='development_id', related_name='producers',
+    )
+    value = models.CharField(max_length=200)
+
+    class Meta:
+        db_table = 'development_gate0_producer'
+        ordering = ['position', 'pk']
+        constraints = [models.UniqueConstraint(fields=['gate', 'position'], name='gate0_producer_position')]
+
+
 class Gate0Daypart(OrderedGateItem):
     gate = models.ForeignKey(
         'Gate0', on_delete=models.CASCADE, db_column='development_id',
@@ -296,6 +309,26 @@ class Gate0Daypart(OrderedGateItem):
         constraints = [models.UniqueConstraint(
             fields=['gate', 'position'], name='gate0_daypart_position',
         )]
+
+
+class Gate1Allergen(OrderedGateItem):
+    gate = models.ForeignKey('Gate1', on_delete=models.CASCADE, db_column='development_id', related_name='allergens')
+    value = models.CharField(max_length=200)
+
+    class Meta:
+        db_table = 'development_gate1_allergen'
+        ordering = ['position', 'pk']
+        constraints = [models.UniqueConstraint(fields=['gate','position'],name='gate1_allergen_position')]
+
+
+class Gate1HighRiskInput(OrderedGateItem):
+    gate = models.ForeignKey('Gate1', on_delete=models.CASCADE, db_column='development_id', related_name='high_risk_inputs')
+    value = models.CharField(max_length=200)
+
+    class Meta:
+        db_table = 'development_gate1_high_risk_input'
+        ordering = ['position', 'pk']
+        constraints = [models.UniqueConstraint(fields=['gate','position'],name='gate1_high_risk_position')]
 
 
 class Gate0Allergen(OrderedGateItem):
@@ -364,7 +397,7 @@ class Gate0Competitor(OrderedGateItem):
     )
     product = models.TextField('Бүтээгдэхүүн', null=True, blank=True)
     price = models.BigIntegerField('Үнэ (₮)', null=True, blank=True, validators=[MinValueValidator(1)])
-    weight_g = models.DecimalField('Жин (г)', null=True, blank=True, max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    weight_g = models.CharField('Хэмжих нэгж', null=True, blank=True, max_length=100)
 
     class Meta:
         db_table = 'development_gate0_competitor'
@@ -381,7 +414,7 @@ class Gate0AnalogSKU(OrderedGateItem):
         related_name='analog_skus_sales_target',
     )
     sku = models.TextField('SKU код', null=True, blank=True)
-    units_per_store_day = models.DecimalField('Ширхэг / дэлгүүр / өдөр (бодит)', null=True, blank=True, max_digits=12, decimal_places=2, validators=[MinValueValidator(0)])
+    units_per_store_day = models.CharField('APSD', null=True, blank=True, max_length=100)
 
     class Meta:
         db_table = 'development_gate0_analog_sku'

@@ -26,6 +26,18 @@ class FormNestingParser(HTMLParser):
 
 
 class Gate0PricingTests(TestCase):
+    def test_competitor_unit_accepts_short_text_and_preserves_numbers(self):
+        from .gate0 import initial_brief
+        from .gate0_rows import CompetitorRow
+        field = CompetitorRow.base_fields['weight_g']
+        self.assertEqual(field.label,'Хэмжих нэгж')
+        self.assertEqual(field.widget.input_type,'text')
+        for unit in ('250 мл','1 ширхэг','100.00'):
+            form = Gate0Form({'competitor_benchmark':[{'product':'Example','price':'2500','weight_g':unit}]})
+            self.assertTrue(form.is_valid(),form.errors)
+            save_brief(self.food,form.cleaned_data)
+            self.assertEqual(initial_brief(self.food)['competitor_benchmark'][0]['weight_g'],unit)
+
     def setUp(self):
         self.media=tempfile.TemporaryDirectory()
         self.addCleanup(self.media.cleanup)

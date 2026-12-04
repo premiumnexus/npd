@@ -45,4 +45,8 @@
     {% include 'gate0_fields.html' with form=gate1form fields=cogs_fields form_id='gate1-brief-form' hide_form_messages=True %}
   {% endif %}
 </section>
-<script src="{% static 'gate1-calculator.js' %}?v=gate2-cost-4" defer></script>
+<script src="{% static 'gate1-calculator.js' %}?v=ingredient-search-1" defer></script>
+{% if recipe_layout %}
+<link rel="stylesheet" href="{% static 'searchable-select.css' %}?v=1">
+<script src="{% static 'searchable-select.js' %}?v=1" defer></script>
+{% endif %}

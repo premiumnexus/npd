@@ -64,6 +64,7 @@ class Gate1Form(forms.Form):
     production_keys=('capacity_equipment_fit','capacity_units_day','capacity_constraint','constraint_details')
     packaging_keys=('packaging_label_concept','packaging_unit_price','pack_material','pack_size','material_certificate','packaging_supplier','packaging_moq','packaging_lead_days')
     safety_keys=('qa_requirements_issued','process_flow_ccp_issued','fridge_check_72h','tested_in_actual_packaging','fridge_check_date','shelf_life_test_plan','shelf_life_test_days','shelf_life_result_due')
+    safety_keys+=('first_food_safety_risk','high_risk_inputs','shelf_life_hours','technical_risk_measure')
 
     @property
     def intro_fields(self): return [self[key] for key in ('trial_log','recipe_version_internal_tasting')]
@@ -85,15 +86,6 @@ class Gate1Form(forms.Form):
 
     @property
     def safety_fields(self): return [self[key] for key in self.safety_keys]
-
-    @property
-    def gate0_shelf_life_hours(self):
-        if not self.food: return None
-        from .models import Gate0
-        data=Gate0.objects.filter(development=self.food).values('shelf_life_hours','shelf_life_days').first()
-        if not data: return None
-        if data['shelf_life_hours'] is not None: return data['shelf_life_hours']
-        return data['shelf_life_days']*24 if data['shelf_life_days'] is not None else None
 
     @property
     def legacy_material_files(self):
@@ -168,12 +160,20 @@ class Gate1Form(forms.Form):
         add('qa_requirements_issued','Хориглосон орцыг шалгасан эсэх','6.1',enum(yesno))
         add('process_flow_ccp_issued','Процессын урсгал ба CCP шаардлага гаргасан эсэх','6.2',enum(yesno))
         add('fridge_check_72h','Хадгалалтын шалгалтын үр дүн','6.3',enum([('pass','Тэнцсэн'),('fail','Тэнцээгүй')]))
-        self.fields['fridge_check_72h'].gate_shelf_life_reference=True
         add('tested_in_actual_packaging','Бодит савлагаанд шалгасан эсэх','6.4',enum(yesno))
         add('fridge_check_date','Шалгасан огноо','6.5',date())
         add('shelf_life_test_plan','Лаборатори','6.7',text())
         add('shelf_life_test_days','Туршилтын хугацаа (хоног)','6.8',forms.IntegerField(min_value=1))
         add('shelf_life_result_due','Үр дүн гарах огноо','6.9',date())
+        from .models import Gate0Option
+        for key,kind,label,number in [
+            ('first_food_safety_risk','allergen','Харшил үүсгэгч','6.11'),
+            ('high_risk_inputs','high_risk','Өндөр эрсдэлтэй орц','6.12'),
+        ]:
+            choices=list(Gate0Option.objects.filter(kind=kind,active=True).values_list('code','label'))
+            add(key,label,number,forms.MultipleChoiceField(choices=choices,widget=forms.SelectMultiple(attrs={'data-multiselect':True})))
+        add('shelf_life_hours','Хадгалах хугацаа (цаг)','6.13',forms.IntegerField(min_value=1))
+        add('technical_risk_measure','Шинжилгээ, хэмжилтээр шалгах технологийн эрсдэл','6.14',text())
         add('packaging_label_concept','Савлагаа (одоо байгаа эсвэл шинэ)','5.1',enum([(item.code,item.name) for item in PackagingType.objects.filter(active=True)]))
         add('packaging_unit_price','Нэгжийн үнэ (₮)','5.2',forms.DecimalField(min_value=0,max_digits=12,decimal_places=2))
         self.initial.setdefault('packaging_unit_price',food.packaging if food else Decimal(0))
@@ -192,7 +192,7 @@ class Gate1Form(forms.Form):
         add('marketing_brief','Нэвтрүүлэлтийн маркетингийн санаа','7.3',text())
         from .dropdown_options import apply_options
         apply_options(self, 'gate1')
-        for key in self.safety_keys[:5]:
+        for key in self.safety_keys[:5]+('first_food_safety_risk','high_risk_inputs'):
             self.fields[key].gate_required=True
             self.fields[key].required=submission
         for key in ('packaging_label_concept','material_certificate'):

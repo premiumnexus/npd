@@ -134,7 +134,7 @@ class DevelopmentTests(TestCase):
         from .gate1 import save_brief as save_gate1
         from .models import PackagingType
         PackagingType.objects.get_or_create(code='test-pack',defaults={'name':'Test packaging'})
-        save_gate1(self.food,{'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24'})
+        save_gate1(self.food,{'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']})
         Gate0.objects.create(development=self.food,cogs_limit=Decimal(9000)/Decimal('1.1')*Decimal('.7')*Decimal('.98')*Decimal('.85'))
         for grams,yield_factor,price,expected in [(200,'1',4000,800),(120,'.7',16000,2743),(60,'.85',5000,353),(30,'1',8000,240)]:
             line=RecipeLine.objects.create(food=self.food,ingredient=self.ingredient,quantity=Decimal(grams)/1000,yield_factor=Decimal(yield_factor),unit_price=price)
@@ -811,7 +811,7 @@ class DevelopmentTests(TestCase):
         from .gate1 import Gate1Form
         from .models import PackagingType
         PackagingType.objects.create(code='test-pack',name='Test pack')
-        data={'raw_material_spec_price_moq_second_source':[{'material':'Chicken','spec_written':'yes','price_kg':'14500','moq':'10','second_source':'no'}],'packaging_label_concept':'test-pack','pack_size':'150g','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24'}
+        data={'raw_material_spec_price_moq_second_source':[{'material':'Chicken','spec_written':'yes','price_kg':'14500','moq':'10','second_source':'no'}],'packaging_label_concept':'test-pack','pack_size':'150g','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
         form=Gate1Form(data,food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
         self.assertEqual(form.cleaned_data['raw_material_spec_price_moq_second_source'][0]['price_kg'],Decimal(14500))

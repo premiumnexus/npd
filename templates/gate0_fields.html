@@ -43,13 +43,6 @@
     {% for field in form.supply_fields %}{% include 'gate0_field.html' %}{% endfor %}
   </div>
 </fieldset>
-<fieldset class="gate0-identity gate0-safety" data-option-food="{{ form.food.pk|default:'' }}">
-  <legend>Хүнсний аюулгүй байдал</legend>
-  <small><em>Ямар эрсдэлтэй вэ?</em></small>
-  <div class="gate0-fields">
-    {% for field in form.safety_fields %}{% include 'gate0_field.html' %}{% endfor %}
-  </div>
-</fieldset>
 <div class="gate0-fields" data-option-food="{{ form.food.pk|default:'' }}">
   {% for field in form.remaining_fields %}{% include 'gate0_field.html' %}{% endfor %}
 </div>
