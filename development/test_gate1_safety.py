@@ -1,4 +1,5 @@
 import tempfile
+from decimal import Decimal
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
@@ -6,7 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 
 from .gate1 import Gate1Form,save_brief,file_slots
-from .models import Food,Gate0,PackagingType,Supplier,Ingredient,RecipeLine
+from .models import Food,Gate0,Gate1,PackagingType,Supplier,Ingredient,RecipeLine
 from .test_gate0_pricing import FormNestingParser
 
 
@@ -51,9 +52,9 @@ class Gate1SafetySectionTests(TestCase):
         self.assertIn('<small><em>Аюулгүй, хугацаандаа хадгалагдах уу?</em></small>',group)
         self.assertLess(html.index('<legend>Савлагаа</legend>'),html.index('<legend>Хүнсний аюулгүй байдал ба хадгалалт</legend>'))
         self.assertEqual(group.count('class="required-star"'),7)
-        positions=[group.index('class="field-number">6.%s</span>'%number) for number in range(1,15)]
+        positions=[group.index('class="field-number">6.%s</span>'%number) for number in range(1,16)]
         self.assertEqual(positions,sorted(positions))
-        self.assertIn('Бодит савлагаанд шалгасан эсэх',group)
+        self.assertIn('Савлагаанд хадгалалтын үеийн чанарын шалгалт хийсэн эсэх',group)
         self.assertNotIn('Gate 0 6.3',group)
         for key in ('first_food_safety_risk','high_risk_inputs','shelf_life_hours','technical_risk_measure'):
             self.assertIn('name="%s"'%key,group)
@@ -63,6 +64,27 @@ class Gate1SafetySectionTests(TestCase):
             self.assertIn('id="file-%s"'%key,group)
             self.assertNotIn('id="file-%s"'%key,html.split('<section class="gate0-file-slots"',1)[-1] if '<section class="gate0-file-slots"' in html else '')
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
+
+    def test_storage_temperature_range_saves_and_reloads(self):
+        for value in ('-18','0','4.5','60',''):
+            with self.subTest(value=value):
+                response=self.client.post(self.url,{'action':'gate1_save','storage_temperature_c':value})
+                self.assertEqual(response.status_code,302)
+                expected=Decimal(value) if value else None
+                self.assertEqual(Gate1.objects.get(development=self.food).storage_temperature_c,expected)
+                response=self.client.get(self.url)
+                group=response.content.decode().split('<fieldset class="gate0-identity gate1-safety"',1)[1].split('</fieldset>',1)[0]
+                self.assertIn('Хадгалах горим (°C)',group)
+                self.assertIn('name="storage_temperature_c"',group)
+                field=response.context['gate1form']['storage_temperature_c']
+                self.assertIn('min="-18"',str(field))
+                self.assertIn('max="60"',str(field))
+                self.assertEqual(Decimal(field.value()) if field.value() is not None else None,expected)
+        for value in ('-18.01','60.01','invalid'):
+            with self.subTest(invalid=value):
+                form=Gate1Form({'storage_temperature_c':value},food=self.food)
+                self.assertFalse(form.is_valid())
+                self.assertIn('storage_temperature_c',form.errors)
 
     def test_five_required_fields_block_submission_and_approval_while_drafts_remain_partial(self):
         self.assertTrue(Gate1Form(self.complete,food=self.food,submission=True).is_valid())

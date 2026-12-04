@@ -8,16 +8,15 @@ from .models import Food
 
 
 MASS_TRIAL = [
-    ('mass_trial_result', '1.1', 'Масс туршилтын багц (кг)'),
+    ('mass_trial_result', '1.1', 'Үйлдвэрлэлийн туршилтын хэмжээ (ширхэг)'),
     ('trial_date', '1.2', 'Туршилтын огноо'),
     ('trial_yield_percent', '1.3', 'Туршилтын гарц (%)'),
     ('trial_taste_score', '1.4', 'Амтын үнэлгээ (1–5)'),
-    ('quality_tolerance_baseline', '1.5', 'Жингийн зорилт (г)'),
+    ('quality_tolerance_baseline', '1.5', 'Бүтээгдэхүүний цэвэр жин (г)'),
     ('quality_weight_min', '1.6', 'Жингийн доод хязгаар (г)'),
     ('quality_weight_max', '1.7', 'Жингийн дээд хязгаар (г)'),
     ('unit_weight_mean', '1.8', 'Масс туршилтын нэгжийн дундаж жин (г)'),
-    ('final_technology_transfer_document', '1.9', 'Технологи шилжүүлэх баримтын хувилбар'),
-    ('technology_transfer_date', '1.10', 'Баримтын огноо'),
+    ('technology_transfer_date', '1.9', 'Баримтын огноо'),
 ]
 
 
@@ -39,6 +38,7 @@ class Gate2MassTrialSectionTests(TestCase):
             self.assertEqual(form.fields[name].label, label)
             self.assertTrue(form.fields[name].help_text.startswith(number + ' · '))
         self.assertNotIn('unit_weight_variation',form.fields)
+        self.assertNotIn('final_technology_transfer_document',form.fields)
 
     def test_detail_renders_section_with_note_before_other_fields(self):
         html = self.client.get('/food/%s/' % self.food.pk).content.decode()
@@ -56,6 +56,24 @@ class Gate2MassTrialSectionTests(TestCase):
         for name, number, label in MASS_TRIAL:
             self.assertIn('<span class="field-number">%s</span> %s <span class="required-star"' % (number, label), html)
         self.assertNotIn('<span class="field-number">2.10</span> Нэгжийн жингийн хэлбэлзэл (± г) <span class="required-star"', html)
+
+    def test_trial_size_accepts_only_whole_units_and_saves_as_integer(self):
+        from .models import Gate2
+        field=Gate2Form(food=self.food)['mass_trial_result']
+        self.assertIn('step="1"',str(field))
+        for value in ('0','1','250'):
+            response=self.client.post('/food/%s/'%self.food.pk,{'action':'gate2_save','mass_trial_result':value})
+            self.assertEqual(response.status_code,302)
+            saved=Gate2.objects.get(development=self.food).mass_trial_result
+            self.assertIsInstance(saved,int)
+            self.assertEqual(saved,int(value))
+        for value in ('1.5','-1','invalid'):
+            form=Gate2Form({'mass_trial_result':value},food=self.food)
+            self.assertFalse(form.is_valid())
+            self.assertIn('mass_trial_result',form.errors)
+        response=self.client.post('/food/%s/'%self.food.pk,{'action':'gate2_save','mass_trial_result':'10.5'})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(Gate2.objects.get(development=self.food).mass_trial_result,250)
 
     def test_draft_save_allows_partial_section(self):
         self.assertTrue(Gate2Form({'mass_trial_result': '10'}, food=self.food).is_valid())
@@ -93,14 +111,15 @@ class Gate2MassTrialSectionTests(TestCase):
         group=html.split('<fieldset class="gate0-identity gate2-mass-trial"',1)[1].split('</fieldset>',1)[0]
         bottom=html.split('<section class="gate0-file-slots"',1)[1]
         positions=[]
-        for key,number in [('G2-F5','1.11'),('G2-F1','1.12'),('G2-F13','1.13')]:
+        for key,number in [('G2-F5','1.10'),('G2-F1','1.11'),('G2-F13','1.12')]:
             positions.append(group.index('class="field-number">%s</span>'%number))
             self.assertEqual(html.count('id="file-%s"'%key),1)
             self.assertIn('id="file-%s"'%key,group)
             self.assertNotIn('id="file-%s"'%key,bottom)
         self.assertEqual(positions,sorted(positions))
-        self.assertEqual(group.count('class="required-star"'),11)
+        self.assertEqual(group.count('class="required-star"'),10)
         self.assertNotIn('name="unit_weight_variation"',html)
+        self.assertNotIn('name="final_technology_transfer_document"',html)
 
     def test_signed_transfer_file_required_before_submission_and_approval(self):
         from .gate2 import save_brief,save_slot_file
@@ -109,7 +128,7 @@ class Gate2MassTrialSectionTests(TestCase):
         save_slot_file(self.food,self.user,'G2-F2',SimpleUploadedFile('quote.pdf',b'quote'))
         for slot in ('G2-F3','G2-F6','G2-F7','G2-F8'): save_slot_file(self.food,self.user,slot,SimpleUploadedFile(slot+'.pdf',b'lab and safety'))
         form=Gate2Form(COMPLETE,food=self.food,submission=True)
-        self.assertFalse(form.is_valid());self.assertIn('1.11',str(form.non_field_errors()))
+        self.assertFalse(form.is_valid());self.assertIn('1.10',str(form.non_field_errors()))
         self.client.post(url,{'action':'submit'})
         self.food.refresh_from_db();self.assertEqual(self.food.review_status,'draft')
         self.food.review_status='manager';self.food.save()
@@ -137,5 +156,5 @@ COMPLETE = {
     'mass_trial_result': '25', 'trial_date': '2027-03-01', 'trial_yield_percent': '95',
     'trial_taste_score': '4', 'quality_tolerance_baseline': '150', 'quality_weight_min': '145',
     'quality_weight_max': '155', 'unit_weight_mean': '150.5',
-    'final_technology_transfer_document': 'v1', 'technology_transfer_date': '2027-03-02',
+    'technology_transfer_date': '2027-03-02',
 }

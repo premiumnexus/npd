@@ -1342,7 +1342,7 @@ class DevelopmentTests(TestCase):
             self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('blocked.pdf',b'blocked')}).status_code,403)
             self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
             page=self.client.get(url)
-            self.assertContains(page,'<span class="field-number">1.13</span> Чанарын стандарт (файл)',html=True)
+            self.assertContains(page,'<span class="field-number">1.12</span> Чанарын стандарт (файл)',html=True)
             self.assertContains(page,'id="file-G2-F13"',count=1)
             for key in ['quality_texture_target','quality_texture_range','quality_taste_target','quality_taste_range']:
                 self.assertNotIn(key,page.context['gate2form'].fields)
@@ -1417,7 +1417,7 @@ class DevelopmentTests(TestCase):
         from .gate2 import initial_brief
         self.food.stage='gate2'; self.food.save()
         url='/food/%s/' % self.food.pk
-        payload={**valid_gate2(),'action':'gate2_save','mass_trial_result':'10.5','typed_cogs':'1200','launch_date':'2027-05-15','lab_results_approved_shelf_life':'pass'}
+        payload={**valid_gate2(),'action':'gate2_save','mass_trial_result':'10','typed_cogs':'1200','launch_date':'2027-05-15','lab_results_approved_shelf_life':'pass'}
         rows=payload.pop('nutrition_info')
         payload['nutrition_info-TOTAL_FORMS']=str(len(rows))
         for index,row in enumerate(rows):

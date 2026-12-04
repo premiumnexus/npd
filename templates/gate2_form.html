@@ -5,7 +5,7 @@
   <fieldset class="gate0-identity gate2-mass-trial">
     <legend>Үйлдвэрлэл</legend>
     <small><em>Үйлдвэрт бүрэн хэмжээгээр ижил гарч байна уу?</em></small>
-    {% include 'gate0_fields.html' with form=gate2form fields=gate2form|gate_sections:'1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,1.10' form_id='gate2-brief-form' %}
+    {% include 'gate0_fields.html' with form=gate2form fields=gate2form|gate_sections:'1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9' form_id='gate2-brief-form' %}
     <div class="gate0-fields">
       {% for slot in gate2slots %}{% if slot.key == 'G2-F5' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}
       {% for slot in gate2slots %}{% if slot.key == 'G2-F1' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}

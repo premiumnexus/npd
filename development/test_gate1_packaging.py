@@ -35,12 +35,43 @@ class Gate1PackagingTests(TestCase):
         self.assertEqual(html.count('id="id_packaging_label_concept"'),1)
         self.assertEqual(html.count('id="file-G1-F7"'),1)
         self.assertIn('id="file-G1-F7"',group)
-        for number in range(1,8): self.assertIn('class="field-number">5.%s</span>'%number,group)
+        for number in range(1,9): self.assertIn('class="field-number">5.%s</span>'%number,group)
         for name in ('pack_material','pack_size'):
             field=response.context['gate1form'][name]
             self.assertIn('<select',str(field));self.assertIn('__add_option__',str(field))
         self.assertIn('id="gate1-packaging-cost"',html)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
+
+    def test_packaging_dimensions_and_capacity_save_and_reload(self):
+        keys=Gate1Form.packaging_dimension_keys
+        cases=[{'pack_length_mm':'120.5','pack_width_mm':'80','pack_height_mm':'40'}, {'pack_capacity_ml':'250.5'}, {}]
+        for values in cases:
+            with self.subTest(values=values):
+                response=self.client.post(self.url,{'action':'gate1_save',**values})
+                self.assertEqual(response.status_code,302)
+                gate=Gate1.objects.get(development=self.food)
+                response=self.client.get(self.url)
+                html=response.content.decode()
+                group=html.split('<div class="gate1-packaging-dimensions"',1)[1].split('</section>',1)[0]
+                self.assertIn('Савлагааны хэмжээ: урт × өргөн × өндөр (мм) эсвэл багтаамж (мл)',group)
+                for key in keys:
+                    expected=Decimal(values[key]) if key in values else None
+                    self.assertEqual(getattr(gate,key),expected)
+                    self.assertEqual(html.count('id="id_%s"'%key),1)
+                    self.assertIn('name="%s"'%key,group)
+                    field=response.context['gate1form'][key]
+                    self.assertEqual(field.value() is None,expected is None)
+                    if expected is not None: self.assertEqual(Decimal(field.value()),expected)
+                    attributes=group.split('name="%s"'%key,1)[1].split('>',1)[0]
+                    self.assertIn('form="gate1-brief-form"',attributes)
+
+    def test_packaging_measurements_reject_nonpositive_and_invalid_values(self):
+        for key in Gate1Form.packaging_dimension_keys:
+            for value in ('-1','0','not a number'):
+                with self.subTest(field=key,value=value):
+                    form=Gate1Form({key:value},food=self.food)
+                    self.assertFalse(form.is_valid())
+                    self.assertIn(key,form.errors)
 
     def test_unit_price_updates_canonical_packaging_cost_and_cogs(self):
         response=self.client.post(self.url,{'action':'gate1_save',**self.complete,'packaging_unit_price':'250.50',

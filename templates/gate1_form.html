@@ -13,6 +13,17 @@
     <small><em>Ямар савлагаатай вэ?</em></small>
     {% include 'gate0_fields.html' with form=gate1form fields=gate1form.packaging_fields form_id='gate1-brief-form' hide_form_messages=True %}
     {% for slot in gate1slots %}{% if slot.key == 'G1-F7' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}
+    <div class="gate1-packaging-dimensions" role="group" aria-labelledby="gate1-packaging-dimensions-label">
+      <h3 id="gate1-packaging-dimensions-label"><span class="field-number">5.8</span> Савлагааны хэмжээ: урт × өргөн × өндөр (мм) эсвэл багтаамж (мл)</h3>
+      <div class="gate1-packaging-dimensions-row">
+        {% for field in gate1form.packaging_dimension_fields %}
+          <div class="gate0-field{% if field.errors %} gate0-field--error{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% gate_widget field 'gate1-brief-form' %}{{ field.errors }}
+          </div>
+        {% endfor %}
+      </div>
+    </div>
   </fieldset>
 </section>
 <script src="{% static 'gate1-packaging.js' %}?v=1" defer></script>

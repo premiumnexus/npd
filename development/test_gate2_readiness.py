@@ -1,4 +1,5 @@
 import tempfile
+from decimal import Decimal
 from importlib import import_module
 from types import SimpleNamespace
 
@@ -33,7 +34,7 @@ class Gate2ReadinessTests(TestCase):
         section=html.split('<fieldset class="gate0-identity gate2-readiness"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Нэвтрүүлэлтийн бэлэн байдал</legend>',section)
         self.assertIn('<small><em>Дэлгүүрт гаргахад бэлэн үү?</em></small>',section)
-        positions=[section.index('class="field-number">5.%s</span>'%n) for n in range(1,12)]
+        positions=[section.index('class="field-number">5.%s</span>'%n) for n in range(1,13)]
         self.assertEqual(positions,sorted(positions))
         self.assertEqual(section.count('class="required-star"'),8)
         form=Gate2Form(food=self.food)
@@ -46,6 +47,24 @@ class Gate2ReadinessTests(TestCase):
         self.assertNotIn('delivery_slot',form.fields)
         self.assertNotIn('data-option-field="cold_chain_temperature"',section)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
+
+    def test_launch_target_apsd_saves_and_validates(self):
+        for value in ('0','12.5',''):
+            response=self.client.post(self.url,{'action':'gate2_save','launch_target_apsd':value,'day45_units_store_day':'25'})
+            self.assertEqual(response.status_code,302)
+            gate=Gate2.objects.get(development=self.food)
+            expected=Decimal(value) if value else None
+            self.assertEqual(gate.launch_target_apsd,expected)
+            self.assertEqual(gate.day45_units_store_day,Decimal('25'))
+            response=self.client.get(self.url)
+            field=response.context['gate2form']['launch_target_apsd']
+            self.assertEqual(field.label,'Зорилтот APSD')
+            self.assertEqual(field.field.gate_number,'5.6')
+            self.assertEqual(Decimal(field.value()) if field.value() is not None else None,expected)
+        for value in ('-1','invalid'):
+            form=Gate2Form({'launch_target_apsd':value},food=self.food)
+            self.assertFalse(form.is_valid())
+            self.assertIn('launch_target_apsd',form.errors)
 
     def test_each_required_value_blocks_submission_and_approval(self):
         self.assertTrue(Gate2Form(COMPLETE,food=self.food,submission=True).is_valid())

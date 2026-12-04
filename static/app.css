@@ -25,6 +25,11 @@
 .attachment-form small{line-height:1.6}
 .attachment-link{display:block;color:var(--purple);padding:10px 0;overflow-wrap:anywhere;text-decoration:underline}
 .gate0-fields{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:24px 0}
+.gate1-packaging-dimensions{margin-top:24px}
+.gate1-packaging-dimensions h3{font-size:13px;line-height:1.6;margin:0 0 16px}
+.gate1-packaging-dimensions-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+@media(max-width:800px){.gate1-packaging-dimensions-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.gate1-packaging-dimensions-row{grid-template-columns:1fr}}
 .gate0-identity{min-width:0;margin:24px 0;padding:20px;border:1px solid var(--purple);border-radius:12px}
 .gate0-identity legend{padding:0 8px;font-weight:700}
 .gate0-identity>.gate0-fields{margin-bottom:0}
