@@ -28,13 +28,24 @@
   <fieldset class="gate0-identity gate1-tasting" data-gate1-tasting>
     <legend>Амт ба хэрэглэгч</legend>
     <small><em>Хэрэглэгчдэд таалагдаж байна уу?</em></small>
-    <div class="gate0-fields">
-      {% for field in gate1form.tasting_fields %}
-        {% include 'gate0_field.html' with form=gate1form form_id='gate1-brief-form' %}
-        {% if field.name == 'tasting_score' %}{% for slot in gate1slots %}{% if slot.key == 'G1-F1' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}{% endif %}
-        {% if field.name == 'consumer_would_buy_percent' %}{% for slot in gate1slots %}{% if slot.key == 'G1-F2' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}{% endif %}
-      {% endfor %}
-    </div>
+    <section aria-labelledby="gate1-internal-tasting-title">
+      <h3 id="gate1-internal-tasting-title">Дотоод амталгаа</h3>
+      <div class="gate0-fields">
+        {% for field in gate1form.tasting_fields|slice:':2' %}
+          {% include 'gate0_field.html' with form=gate1form form_id='gate1-brief-form' %}
+        {% endfor %}
+        {% for slot in gate1slots %}{% if slot.key == 'G1-F1' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}
+      </div>
+    </section>
+    <section aria-labelledby="gate1-consumer-tasting-title">
+      <h3 id="gate1-consumer-tasting-title">Хэрэглэгчийн амталгаа</h3>
+      <div class="gate0-fields">
+        {% for field in gate1form.tasting_fields|slice:'2:' %}
+          {% include 'gate0_field.html' with form=gate1form form_id='gate1-brief-form' %}
+        {% endfor %}
+        {% for slot in gate1slots %}{% if slot.key == 'G1-F2' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}
+      </div>
+    </section>
   </fieldset>
 </section>
 <script src="{% static 'gate1-tasting.js' %}?v=1" defer></script>

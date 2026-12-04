@@ -770,7 +770,7 @@ class DevelopmentTests(TestCase):
             form=Gate1Form({key:value},food=self.food)
             self.assertFalse(form.is_valid(),(key,value))
             self.assertIn(key,form.errors)
-        form=Gate1Form({'tasting_score':'5','taster_count':'5','consumer_liking':'9','consumer_would_buy_percent':'100','shelf_life_result_due':'2027-01-15'},food=self.food)
+        form=Gate1Form({'tasting_score':'5','taster_count':'5','consumer_liking':'5','consumer_would_buy_percent':'100','shelf_life_result_due':'2027-01-15'},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
 
     def test_gate1_cogs_uses_editor_or_manual_and_configured_status_thresholds(self):

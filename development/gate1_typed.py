@@ -61,7 +61,7 @@ class Gate1Form(forms.Form):
     recipe_keys=('trial_log','recipe_version_internal_tasting','typed_cogs','typed_cogs_reason','estimated_cogs_vs_limit','cogs_limit','cogs_gap_percent','cogs_status','amber_band','send_to_director','cogs_source','cogs_reason','cogs_action')
     tasting_keys=('taster_count','tasting_score','consumer_test','consumer_liking','consumer_would_buy_percent')
     material_keys=('raw_material_spec_price_moq_second_source',)
-    production_keys=('capacity_equipment_fit','capacity_units_day','capacity_constraint','constraint_details')
+    production_keys=('capacity_equipment_fit','capacity_units_day','capacity_constraint','constraint_details','new_equipment_required','manufacturer_haccp')
     packaging_keys=('packaging_label_concept','packaging_unit_price','pack_material','pack_size','material_certificate','packaging_supplier','packaging_moq','packaging_lead_days')
     safety_keys=('qa_requirements_issued','process_flow_ccp_issued','fridge_check_72h','tested_in_actual_packaging','fridge_check_date','shelf_life_test_plan','shelf_life_test_days','shelf_life_result_due')
     safety_keys+=('first_food_safety_risk','high_risk_inputs','shelf_life_hours','technical_risk_measure')
@@ -129,9 +129,9 @@ class Gate1Form(forms.Form):
             self.initial['recipe_version_internal_tasting']=food.recipe_version
             self.fields['recipe_version_internal_tasting'].disabled=True
         add('tasting_score','Дотоод амталгааны үнэлгээ (1–5)','2.2',num(1,5))
-        add('taster_count','Амтлагчдын тоо (5-аас доошгүй)','2.1',forms.IntegerField(min_value=5))
+        add('taster_count','Дотоод амталгаанд оролцсон хүний тоо','2.1',forms.IntegerField(min_value=5))
         add('consumer_test','Туршилтад оролцсон хэрэглэгчдийн тоо','2.4',forms.IntegerField(min_value=1))
-        add('consumer_liking','Таалагдсан үнэлгээ (1–9)','2.5',num(1,9))
+        add('consumer_liking','Таалагдсан үнэлгээ (1–5)','2.5',num(1,5))
         add('consumer_would_buy_percent','Зорилтот үнээр худалдан авах хувь (%)','2.6',num(0,100))
         add('typed_cogs','COGS гараар оруулах (₮)','1.10',num())
         add('typed_cogs_reason','COGS гараар оруулах шалтгаан','1.10',text())
@@ -155,8 +155,10 @@ class Gate1Form(forms.Form):
         add('capacity_units_day','Хүчин чадал (ширхэг/өдөр)','4.2',num())
         self.fields['capacity_units_day'].help_text+=' Gate 0 5.7-оос урьдчилан бөглөгдөнө. Шалгаж, хадгалж баталгаажуулна уу.'
         self.fields['capacity_units_day'].gate_capacity_confirmation=True
-        add('capacity_constraint','Хязгаарлалт байгаа эсэх','4.3',enum(yesno))
-        add('constraint_details','Хязгаарлалтын тайлбар','4.4',text())
+        add('capacity_constraint','Хяналтын эгзэгтэй цэг (CCP) байгаа эсэх','4.3',enum(yesno))
+        add('constraint_details','CCP-ийн тайлбар','4.4',text())
+        add('new_equipment_required','Шинэ тоног төхөөрөмж шаардлагатай эсэх','4.5',enum(yesno))
+        add('manufacturer_haccp','Үйлдвэрлэгчид HACCP байгаа эсэх','4.6',enum(yesno))
         add('qa_requirements_issued','Хориглосон орцыг шалгасан эсэх','6.1',enum(yesno))
         add('process_flow_ccp_issued','Процессын урсгал ба CCP шаардлага гаргасан эсэх','6.2',enum(yesno))
         add('fridge_check_72h','Хадгалалтын шалгалтын үр дүн','6.3',enum([('pass','Тэнцсэн'),('fail','Тэнцээгүй')]))
@@ -200,11 +202,14 @@ class Gate1Form(forms.Form):
             self.fields[key].required=submission
         self.fields['capacity_constraint'].choices=[('','---------')]+yesno
         self.fields['capacity_constraint'].widget=forms.Select(choices=self.fields['capacity_constraint'].choices)
+        self.fields['new_equipment_required'].widget=forms.Select(choices=self.fields['new_equipment_required'].choices)
+        self.fields['manufacturer_haccp'].choices=[('','---------')]+yesno
+        self.fields['manufacturer_haccp'].widget=forms.Select(choices=self.fields['manufacturer_haccp'].choices)
         constraint=self.data.get('capacity_constraint') if self.is_bound else self.initial.get('capacity_constraint')
         for key in self.production_keys:
             field=self.fields[key]
             field.gate_production_conditional=key=='constraint_details'
-            field.gate_required=key!='constraint_details' or constraint=='yes'
+            field.gate_required=key not in ('constraint_details','new_equipment_required','manufacturer_haccp') or (key=='constraint_details' and constraint=='yes')
             field.required=submission and field.gate_required
         consumer_count=self.data.get('consumer_test') if self.is_bound else self.initial.get('consumer_test')
         for key in ('taster_count','tasting_score','consumer_liking','consumer_would_buy_percent'):
