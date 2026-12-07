@@ -109,13 +109,12 @@ class Gate2MassTrialSectionTests(TestCase):
     def test_production_file_slots_are_numbered_once_and_not_at_the_bottom(self):
         html=self.client.get('/food/%s/'%self.food.pk).content.decode()
         group=html.split('<fieldset class="gate0-identity gate2-mass-trial"',1)[1].split('</fieldset>',1)[0]
-        bottom=html.split('<section class="gate0-file-slots"',1)[1]
+        self.assertNotIn('<section class="gate0-file-slots"',html)
         positions=[]
         for key,number in [('G2-F5','1.10'),('G2-F1','1.11'),('G2-F13','1.12')]:
             positions.append(group.index('class="field-number">%s</span>'%number))
             self.assertEqual(html.count('id="file-%s"'%key),1)
             self.assertIn('id="file-%s"'%key,group)
-            self.assertNotIn('id="file-%s"'%key,bottom)
         self.assertEqual(positions,sorted(positions))
         self.assertEqual(group.count('class="required-star"'),10)
         self.assertNotIn('name="unit_weight_variation"',html)
@@ -150,7 +149,7 @@ COMPLETE = {
     'barcode_system_registration':'00123456789','sku_code_requested':'yes',
     'pos_name_price_checked':'yes','supply_readiness':'yes','cold_chain_temperature':'chilled',
     'label_allergens':'Milk','label_checked':'yes',
-    'nutrition_info':[{'energy_kcal':'200','protein_g':'5','fat_g':'10','carbohydrates_g':'20','salt_g':'0.5'}],
+    'nutrition_info':[{'energy_kcal':'200','protein_g':'5','fat_g':'10','carbohydrates_g':'20','sugar_g':'2.5','salt_g':'0.5'}],
     'lab_results_approved_shelf_life':'pass','approved_shelf_life_hours':'48',
     'vendor_invoice_price':'1000',
     'mass_trial_result': '25', 'trial_date': '2027-03-01', 'trial_yield_percent': '95',

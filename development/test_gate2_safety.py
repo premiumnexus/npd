@@ -37,11 +37,10 @@ class Gate2SafetyTests(TestCase):
         self.assertEqual(positions,sorted(positions))
         self.assertIn('Батлагдсан хадгалах хугацаа (цаг)',group)
         self.assertNotIn('name="approved_shelf_life_days"',html)
-        bottom=html.split('<section class="gate0-file-slots"',1)[1]
+        self.assertNotIn('<section class="gate0-file-slots"',html)
         for slot in ('G2-F3','G2-F4','G2-F6'):
             self.assertEqual(html.count('id="file-%s"'%slot),1)
             self.assertIn('id="file-%s"'%slot,group)
-            self.assertNotIn('id="file-%s"'%slot,bottom)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
 
     def test_required_inputs_and_files_block_submission_and_approval(self):

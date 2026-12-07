@@ -50,7 +50,7 @@ class Gate2MarketingTests(TestCase):
             self.assertIn(label,section)
         self.assertEqual(html.count('id="file-G2-F9"'),1)
         self.assertIn('id="file-G2-F9"',section)
-        self.assertNotIn('id="file-G2-F9"',html.split('<section class="gate0-file-slots"',1)[1])
+        self.assertNotIn('<section class="gate0-file-slots"',html)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
         save_brief(self.food,PROMOTION)
         _,section=self.section()

@@ -7,8 +7,9 @@ from .gate0_rows import RowsField
 class NutritionRow(forms.Form):
     energy_kcal=forms.DecimalField(label='Ккал',min_value=0,max_digits=12,decimal_places=2)
     protein_g=forms.DecimalField(label='Уураг (г)',min_value=0,max_digits=12,decimal_places=3)
-    fat_g=forms.DecimalField(label='Өөх (г)',min_value=0,max_digits=12,decimal_places=3)
+    fat_g=forms.DecimalField(label='Тослог',min_value=0,max_digits=12,decimal_places=3)
     carbohydrates_g=forms.DecimalField(label='Нүүрс ус (г)',min_value=0,max_digits=12,decimal_places=3)
+    sugar_g=forms.DecimalField(label='Сахар (г)',min_value=0,max_digits=12,decimal_places=3)
     salt_g=forms.DecimalField(label='Давс (г)',min_value=0,max_digits=12,decimal_places=3)
 
 def cost_status(actual,limit,band):

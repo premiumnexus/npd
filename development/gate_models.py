@@ -502,8 +502,9 @@ class Gate2Nutrition(OrderedGateItem):
     gate=models.ForeignKey('Gate2',on_delete=models.CASCADE,db_column='development_id',related_name='nutrition_info')
     energy_kcal=models.DecimalField('Ккал',max_digits=12,decimal_places=2,null=True,blank=True,validators=[MinValueValidator(0)])
     protein_g=models.DecimalField('Уураг (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
-    fat_g=models.DecimalField('Өөх (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
+    fat_g=models.DecimalField('Тослог',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
     carbohydrates_g=models.DecimalField('Нүүрс ус (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
+    sugar_g=models.DecimalField('Сахар (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
     salt_g=models.DecimalField('Давс (г)',max_digits=12,decimal_places=3,null=True,blank=True,validators=[MinValueValidator(0)])
 
     class Meta:
