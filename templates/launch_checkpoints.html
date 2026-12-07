@@ -1,9 +1,10 @@
 {% load static l10n %}
 <script src="{% static 'launch-checkpoints.js' %}?v=day14-fields-4" defer></script>
+{% if food.launched_at %}
 <section class="panel padded">
-  <h2>Launch GO · Нэвтрүүлэлтийн хяналт</h2>
-  {% if food.launched_at %}<p>Нэвтрүүлсэн: {{ food.launched_at|date:'Y-m-d H:i' }}</p>{% endif %}
+  <p>Нэвтрүүлсэн: {{ food.launched_at|date:'Y-m-d H:i' }}</p>
 </section>
+{% endif %}
 {% for checkpoint in checkpoint_cards %}
 <section class="panel padded">
   <h2>Day {{ checkpoint.day }} – {{ checkpoint.day }} {% if checkpoint.day == 7 %}дахь{% else %}дэх{% endif %} өдрийн шалгалт</h2>

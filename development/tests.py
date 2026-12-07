@@ -460,7 +460,7 @@ class DevelopmentTests(TestCase):
             self.food.launched_at=start;self.food.save()
             cards=self.client.get(url).context['checkpoint_cards']
             self.assertTrue(all(card['editable'] for card in cards))
-            for day in (7,14):
+            for day in (7,14,30):
                 payload={**valid_day7(),'action':'checkpoint_save','day':day,'checked_date':'2026-11-01','sample_result':'within'}
                 self.assertEqual(self.client.post(url,payload).status_code,302)
                 self.assertEqual(self.food.launch_checkpoints.get(day=day).sample_result,'within')
@@ -474,7 +474,7 @@ class DevelopmentTests(TestCase):
         url='/food/%s/'%self.food.pk
         for role in ['Food Science','FF Planning','QA','Category Manager (MD)']:
             self.user.groups.clear();self.user.groups.add(Group.objects.get(name=role))
-            for day in [7,14]:
+            for day in [7,14,30]:
                 expected=302 if role in ['Food Science','FF Planning','QA'] else 403
                 self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':day,'sample_result':'within'}).status_code,expected,(role,day))
         self.food.launched_at=timezone.now();self.food.save()
@@ -604,7 +604,7 @@ class DevelopmentTests(TestCase):
         form=Gate3Form({},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
         self.assertTrue(all(not field.required for field in form.fields.values()))
-        for key,value in [('sales_vs_target','-1'),('writeoff_percent_of_cost','101'),('availability','101'),('complaints','1.5'),('complaints_closed','maybe'),('root_cause','made-up')]:
+        for key,value in [('sales_vs_target','-1'),('writeoff_percent_of_cost','101'),('availability','x'*201),('complaints','1.5'),('complaints_closed','maybe'),('root_cause','made-up')]:
             form=Gate3Form({key:value},food=self.food)
             self.assertFalse(form.is_valid(),(key,value))
             self.assertIn(key,form.errors)

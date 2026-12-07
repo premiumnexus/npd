@@ -14,6 +14,7 @@ FIELDS = [
     ('2.6','margin_after_writeoff','Бодит актын дараах ашиг %'),
     ('2.7','margin_target','Ашгийн зорилт (Gate 2 7.3-аас)'),
     ('2.8','availability','Бараагүй байсан дэлгүүр-хоног (%)'),
+    ('2.9','actual_store_count','Хамрагдсан дэлгүүрийн бодит тоо'),
     ('3.1','sample_results','Day 7 ба Day 14 дээжийн үр дүн'),
     ('3.2','complaints','Гомдлын тоо (нэвтрүүлснээс хойш 45 хоног)'),
     ('3.3','complaint_types','Гомдлын төрөл'),
@@ -25,14 +26,19 @@ FIELDS = [
     ('5.1','root_cause','Шалтгааны онош'),
     ('5.2','root_cause_evidence','Шалтгааны нотолгоо'),
     ('5.3','lesson_rows','Сургамж (мөр): төрөл · юу · яагаад · шошго'),
+    ('5.4','cause_rows','Шалтгаан'),
     ('6.1','decision','Шийдвэр'),
-    ('6.2','expansion_store_count','Шинэ дэлгүүрийн тоо'),
-    ('6.2','expansion_date','Өргөжүүлэх огноо'),
-    ('6.3','improvement_actions','Сайжруулах бол: арга хэмжээ'),
-    ('6.4','discontinue_date','Зогсоох огноо'),
-    ('6.4','remaining_stock_plan','Үлдэгдэл түүхий эд ба савлагааны төлөвлөгөө'),
-    ('6.5','handover_pack_complete','Handover багц бүрэн'),
-    ('6.6','handover_package','Шилжүүлэлтийн багц (журмын №13 маягт)'),
+    ('6.2','handover_final_cogs','Эцсийн COGS байгаа эсэх'),
+    ('6.3','handover_technology_document','Технологи шилжүүлэх баримт байгаа эсэх'),
+    ('6.4','handover_label','Шошго байгаа эсэх'),
+    ('6.5','handover_marketing_plan','Маркетингийн төлөвлөгөө байгаа эсэх'),
+    ('6.6','handover_pack_complete','Handover багц бүрэн'),
+    ('6.7','expansion_store_count','Шинэ дэлгүүрийн тоо'),
+    ('6.8','expansion_date','Өргөжүүлэх огноо'),
+    ('6.9','improvement_actions','Сайжруулах бол: арга хэмжээ'),
+    ('6.10','discontinue_date','Зогсоох огноо'),
+    ('6.11','remaining_stock_plan','Үлдэгдэл түүхий эд ба савлагааны төлөвлөгөө'),
+    ('6.12','handover_package','Шилжүүлэлтийн багц (журмын №13 маягт)'),
 ]
 
 FILE_SLOTS = [
@@ -42,7 +48,7 @@ FILE_SLOTS = [
 
 def file_slots(food):
     files=list(food.gate3_files.select_related('uploader'))
-    return [{'key':key,'label':label,'number':'3.5' if key=='G3-F3' else '6.6','inline':True,
+    return [{'key':key,'label':label,'number':'3.5' if key=='G3-F3' else '6.13','inline':True,
              'required':key=='G3-F4','files':[item for item in files if item.slot_code==key]} for key,label in FILE_SLOTS]
 
 @transaction.atomic

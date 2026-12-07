@@ -30,13 +30,13 @@ class Gate3SalesTests(TestCase):
         save_gate2(self.food, {'vendor_invoice_price':'700','day45_units_store_day':'10',
                               'day45_writeoff_percent':'5','day45_margin_percent':'25'})
 
-    def test_section_has_exactly_eight_fields_in_order(self):
+    def test_section_has_exactly_nine_fields_in_order(self):
         html = self.client.get(self.url).content.decode()
         section = html.split('<fieldset class="gate0-identity gate3-sales"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Борлуулалт ба ашиг</legend>', section)
         self.assertIn('<small><em>Зорилтоо биелүүлсэн үү?</em></small>', section)
         self.assertIn('Gate 2 2.8 − Gate 0 3.9', section)
-        positions = [section.index('class="field-number">2.%s</span>' % n) for n in range(1,9)]
+        positions = [section.index('class="field-number">2.%s</span>' % n) for n in range(1,10)]
         self.assertEqual(positions, sorted(positions))
         for index,key in enumerate(Gate3Form.sales_keys,1):
             self.assertEqual(html.count('name="%s"' % key),1)
@@ -48,6 +48,17 @@ class Gate3SalesTests(TestCase):
         self.assertLess(html.index('<legend>Борлуулалт ба ашиг</legend>'), html.index('name="complaints"'))
         parser = FormNestingParser(); parser.feed(html)
         self.assertFalse(parser.nested)
+
+    def test_actual_store_count_saves_edits_and_validates(self):
+        for value in ('35','0',''):
+            response=self.client.post(self.url,{'action':'gate3_save','actual_store_count':value})
+            self.assertEqual(response.status_code,302)
+            self.assertEqual(Gate3.objects.get(pk=self.food.pk).actual_store_count,int(value) if value else None)
+            self.assertEqual(initial_brief(self.food)['actual_store_count'],int(value) if value else None)
+        for value in ('-1','2.5','text','2147483648'):
+            form=Gate3Form({'actual_store_count':value},food=self.food)
+            self.assertFalse(form.is_valid())
+            self.assertIn('actual_store_count',form.errors)
 
     def test_gate2_targets_and_calculated_profit_ignore_posted_overrides(self):
         payload = {'sales_vs_target':'12','writeoff_percent_of_cost':'7','availability':'4.5',
@@ -108,10 +119,20 @@ class Gate3SalesTests(TestCase):
 
     def test_supplied_values_are_validated(self):
         for key,value in [('sales_vs_target','-1'),('writeoff_percent_of_cost','-1'),
-                          ('writeoff_percent_of_cost','100.01'),('availability','100.01'),('availability','not-a-number')]:
+                          ('writeoff_percent_of_cost','100.01'),('availability','x'*201)]:
             form = Gate3Form({key:value},food=self.food)
             self.assertFalse(form.is_valid(),(key,value))
             self.assertIn(key,form.errors)
+
+    def test_availability_short_text_saves_numbers_and_text(self):
+        for value in ('4.5','100.01','4.5% — 3 дэлгүүр','Мэдээлэл хүлээгдэж байна',''):
+            response=self.client.post(self.url,{'action':'gate3_save','availability':value})
+            self.assertEqual(response.status_code,302)
+            self.assertEqual(Gate3.objects.get(pk=self.food.pk).availability,value)
+            self.assertEqual(initial_brief(self.food)['availability'],value)
+        form=Gate3Form(food=self.food)
+        self.assertEqual(form.fields['availability'].widget.input_type,'text')
+        self.assertEqual(form.fields['availability'].gate_number,'2.8')
 
     def test_sources_refresh_on_read_and_helper_saves_recalculate_profit(self):
         save_brief(self.food, {'sales_vs_target':'12','writeoff_percent_of_cost':'7','margin_after_writeoff':'99'})

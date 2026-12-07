@@ -30,13 +30,13 @@ class LaunchDay7Tests(TestCase):
         html=self.client.get(self.url).content.decode()
         section=html.split('Day 7 – 7 дахь өдрийн шалгалт',1)[1].split('</section>',1)[0]
         self.assertIn('<small><em>Төлөвлөгөөний дагуу эхэлж байна уу?</em></small>',section)
-        positions=[section.index('class="field-number">1.%s</span>'%n) for n in range(1,12)]
+        positions=[section.index('class="field-number">1.%s</span>'%n) for n in range(1,13)]
         self.assertEqual(positions,sorted(positions))
         self.assertEqual(section.count('class="required-star"'),5) # Four fixed stars and the hidden conditional star.
         form=CheckpointForm(day=7,food=self.food,user=self.user)
-        self.assertEqual(len(form.fields),11)
+        self.assertEqual(len(form.fields),12)
         for key in form.fields: self.assertEqual(section.count('name="%s"'%key),0 if key=='achievement_percent' else 1)
-        self.assertEqual(list(form.fields['sample_result'].choices)[1:],[('within','Тэнцсэн'),('conditional','Засвартай'),('outside','Тэнцээгүй')])
+        self.assertEqual(list(form.fields['sample_result'].choices)[1:],[('within','Шаардлага хангасан'),('conditional','Залруулах шаардлагатай'),('outside','Шаардлага хангаагүй')])
 
     def test_required_inputs_and_new_values_persist(self):
         for key in COMPLETE:
@@ -85,6 +85,7 @@ class LaunchDay7Tests(TestCase):
         self.food.refresh_from_db();self.assertEqual(self.food.stage,'launch')
         self.assertEqual(self.save().status_code,302)
         LaunchCheckpoint.objects.create(development=self.food,day=14,**{**COMPLETE,'sample_weight_g':150})
+        LaunchCheckpoint.objects.create(development=self.food,day=30,**{**COMPLETE,'sample_weight_g':150})
         self.client.post(self.url,{'action':'submit'})
         self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate3')
 

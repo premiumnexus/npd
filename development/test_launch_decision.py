@@ -22,8 +22,8 @@ class LaunchDecisionTests(TestCase):
         section=html.split('<fieldset class="gate0-identity launch-decision"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Шийдвэр</legend>',section)
         self.assertIn('<small><em>Яаж үргэлжлүүлэх вэ?</em></small>',section)
-        self.assertIn('class="field-number">3.1</span>',section)
-        self.assertIn('class="field-number">3.2</span>',section)
+        self.assertIn('class="field-number">4.1</span>',section)
+        self.assertIn('class="field-number">4.2</span>',section)
         self.assertEqual(section.count('class="required-star"'),1)
         self.assertEqual(html.count('name="decision"'),1)
         for label in ('Үргэлжлүүлэх','Засах','Зогсоох'): self.assertIn(label,section)
@@ -65,7 +65,7 @@ class LaunchDecisionTests(TestCase):
         self.assertEqual(self.client.post(self.url,data).status_code,200)
 
     def test_decision_required_before_advancing(self):
-        for day in (7,14):
+        for day in (7,14,30):
             LaunchCheckpoint.objects.create(development=self.food,day=day,checked_date='2026-11-27',sample_weight_g=150,sample_result='within',complaints_count=0)
         self.client.post(self.url,{'action':'submit'})
         self.food.refresh_from_db();self.assertEqual(self.food.stage,'launch')
@@ -96,7 +96,7 @@ class LaunchDecisionTests(TestCase):
         for launch_date in (None,timezone.now(),timezone.now()+timedelta(days=45)):
             with self.subTest(launch_date=launch_date):
                 food=Food.objects.create(name='Immediate Gate 3',stage='launch',owner=self.user,launched_at=launch_date)
-                for day in (7,14):
+                for day in (7,14,30):
                     LaunchCheckpoint.objects.create(development=food,day=day,checked_date='2026-11-27',sample_weight_g=150,sample_result='within',complaints_count=0)
                 LaunchDecision.objects.create(development=food,decision='continue')
                 url='/food/%s/'%food.pk

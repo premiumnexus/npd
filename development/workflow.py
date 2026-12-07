@@ -100,8 +100,8 @@ def validate_gate(user,food):
         if not validation.is_valid():
             return 'Оруулсан мэдээллийн төрлийг шалгана уу: '+ '; '.join('%s: %s' % (validation.fields[key].label if key in validation.fields else key,', '.join(errors)) for key,errors in validation.errors.items())
     elif food.stage == 'launch':
-        from .launch import CheckpointForm
-        for day in (7,14):
+        from .launch import CHECKPOINT_DAYS,CheckpointForm
+        for day in CHECKPOINT_DAYS:
             validation=CheckpointForm({},day=day,food=food,user=user,submission=True)
             if not validation.is_valid():
                 return 'Day %s: '%day+ '; '.join('%s: %s' % (validation.fields[key].label if key in validation.fields else key,', '.join(errors)) for key,errors in validation.errors.items())

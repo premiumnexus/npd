@@ -81,7 +81,7 @@ The database readiness check follows [Docker's Compose startup guidance](https:/
 | Gate 0 | Idea, product brief and target costing | Any signed-in user | NPD Product Manager, Fresh Food Manager, Head of Production |
 | Gate 1 | Concept, tasting, recipe and feasibility | Any signed-in user | NPD Product Manager, Fresh Food Manager, Head of Production |
 | Gate 2 | Production and launch readiness | Any signed-in user | The three core roles plus Merchandising Director |
-| Launch GO | Day 7 and Day 14 quality and APSD checks | Any signed-in user | NPD Product Manager, Fresh Food Manager, Head of Production |
+| Launch GO | Day 7, Day 14 and Day 30 quality and APSD checks | Any signed-in user | NPD Product Manager, Fresh Food Manager, Head of Production |
 | Gate 3 | Performance review and lessons | Any signed-in user | The three core roles plus Merchandising Director; completes the development |
 
 The core approval roles are NPD Product Manager, Fresh Food Manager and Head of Production. Merchandising Director is an additional required approver only at Gate 2 and Gate 3. Editing remains available during review; saving changes clears the current approvals. Only these approvers can return a submitted gate for changes, with a reason. Completed developments and other-gate views remain read-only. Administrator status does not bypass any required role approval.
@@ -161,13 +161,13 @@ Gate 2 production fields 1.1–1.10 are required, marked with a red asterisk: dr
 
 ## Launch GO and Gate 3
 
-Launch GO's Day 7 and Day 14 checklists are editable immediately by every signed-in user, including during review, even when the launch timestamp is missing or in the future. Launch timestamps remain historical information and are retained across re-entry.
+Launch GO's Day 7, Day 14 and Day 30 checklists are editable immediately by every signed-in user, including during review, even when the launch timestamp is missing or in the future. Launch timestamps remain historical information and are retained across re-entry.
 
-Day 7 contains fields 1.1–1.11 with the subtitle Төлөвлөгөөний дагуу эхэлж байна уу? Day 14 contains the same fields numbered 2.1–2.11 inside its own section. Check date (.1), sample weight in grams (.2), sample result (.3: Тэнцсэн / Засвартай / Тэнцээгүй) and complaint count (.9) are required before submission or approval; partial draft saves are allowed. Reason/action (.4) is required only for Тэнцээгүй and optional for Засвартай. Actual APSD (.5), read-only target APSD (.6), calculated achievement (.7), actual write-off/status (.8), promotion-period check (.10) and quality report/photo history (.11) complete each section. Write-off status compares against Gate 2 7.2: Green at or below target, Red above, Pending if either value is missing. Each day stores its own values and retains its existing L7F8 or L14F10 file history.
+Day 7 contains fields 1.1–1.12 with the subtitle Төлөвлөгөөний дагуу эхэлж байна уу? Day 14 contains the same fields numbered 2.1–2.12 inside its own section. Day 30 follows directly below Day 14 with the same fields numbered 3.1–3.12 and the same required values before submission or approval. Check date (.1), sample weight in grams (.2), sample result (.3: Шаардлага хангасан / Залруулах шаардлагатай / Шаардлага хангаагүй) and complaint count (.9) are required before submission or approval; partial draft saves are allowed. Reason/action (.4) is required only for Шаардлага хангаагүй and optional for Залруулах шаардлагатай. Actual APSD (.5), read-only target APSD (.6), calculated achievement (.7), actual write-off/status (.8), optional customer satisfaction NPS percentage (.10, −100 to 100 with up to two decimal places), promotion-period check (.11) and quality report/photo history (.12) complete each section. NPS appears among the input fields before the upload area and is stored independently for each day. Write-off status compares against Gate 2 7.2: Green at or below target, Red above, Pending if either value is missing. Each day stores its own values and retains its separate L7F8, L14F10 or L30F11 file history.
 
 Target APSD is read-only from Gate 2 section 7.1. Achievement is actual APSD / target APSD * 100: Green at 100% or above, Amber from 80% to below 100%, and Red below 80%. Missing or zero targets produce no percentage. Each day has one report/photo slot with upload history. Gate 2 quality standards remain available as reference documents.
 
-Launch GO's Шийдвэр section follows the Day 14 checklist, with the subtitle Яаж үргэлжлүүлэх вэ? Decision 3.1 is required (Үргэлжлүүлэх / Засах / Зогсоох). Optional action rows 3.2 store what, who and a date; rows can be added, edited and removed, and each entered row must be complete. The decision must be saved before advancing to Gate 3. Saving a decision records it without automatically changing the stage. Every signed-in user may save it during preparation or review; historical and completed views remain read-only.
+Launch GO's Шийдвэр section follows the Day 30 checklist, with the subtitle Яаж үргэлжлүүлэх вэ? Decision 4.1 is required (Үргэлжлүүлэх / Засах / Зогсоох). Optional action rows 4.2 store what, who and a date; rows can be added, edited and removed, and each entered row must be complete. The decision must be saved before advancing to Gate 3. Saving a decision records it without automatically changing the stage. Every signed-in user may save it during preparation or review; historical and completed views remain read-only.
 
 Anyone can submit Launch GO for review after completing required fields, without waiting for elapsed days. All three core role approvals are required to move from Launch GO into Gate 3, with no director approval at Launch GO. Gate 3 requires all three core approvals plus Merchandising Director for completion. Visiting the dashboard or detail page never advances the stage automatically. The retired `open_due_gate3` command is a harmless no-op for compatibility with existing scheduled calls.
 
@@ -202,7 +202,7 @@ Each process has one permanent `development_food.id` (`Food.pk`). Gate 0-3 use `
 | G2-F12 ISF Manual | `development_activity` |
 | G2-F13 quality standard, section 2.10 | Latest reference in `development_gate2.quality_standard_file`; versions in activities |
 | G3-F3/G3-F4 (G3-F1/G3-F2 history retained) | `development_gate3_files` |
-| Launch Day 7 / Day 14 reports | `development_activity`, slots `L7F8` and `L14F10` |
+| Launch Day 7 / Day 14 / Day 30 reports | `development_activity`, slots `L7F8`, `L14F10` and `L30F11` |
 
 Gate file tables store `development_id`, slot code, file path, original filename, uploader, upload time and an optional audit-event link. Direct gate file references also have filename, uploader and upload-time columns. Saving ordinary gate fields preserves these managed upload fields.
 

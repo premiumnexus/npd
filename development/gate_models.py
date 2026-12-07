@@ -237,7 +237,8 @@ class Gate3(GateRecord):
     writeoff_percent_of_cost = models.DecimalField('акт (өртгийн %)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0), MaxValueValidator(100)])
     writeoff_target = models.DecimalField('Gate 0 (0.21) акт зорилт (%)', null=True, blank=True, max_digits=40, decimal_places=18)
     writeoff_difference = models.DecimalField('акт зөрүү (хувийн пункт)', null=True, blank=True, max_digits=40, decimal_places=18)
-    availability = models.DecimalField('Бараагүй байсан дэлгүүр-хоног (%)', null=True, blank=True, max_digits=14, decimal_places=2, validators=[MinValueValidator(0), MaxValueValidator(100)])
+    availability = models.CharField('Бараагүй байсан дэлгүүр-хоног (%)', null=True, blank=True, max_length=200)
+    actual_store_count = models.PositiveIntegerField('Хамрагдсан дэлгүүрийн бодит тоо', null=True, blank=True)
     shelf_samples_day7_day14 = models.CharField('Day 7 дээж зөвшөөрөх хүрээнд эсэх', null=True, blank=True, max_length=200)
     day14_sample_within_tolerance = models.CharField('Day 14 дээж зөвшөөрөх хүрээнд эсэх', null=True, blank=True, max_length=200)
     complaints = models.BigIntegerField('Гомдлын тоо', null=True, blank=True, validators=[MinValueValidator(0)])
@@ -521,6 +522,16 @@ class Gate3ImprovementAction(OrderedGateItem):
 
     class Meta:
         db_table='development_gate3_improvement_actions'
+        ordering=['position','pk']
+
+
+class Gate3CauseRow(OrderedGateItem):
+    gate=models.ForeignKey('Gate3',on_delete=models.CASCADE,db_column='development_id',related_name='cause_rows')
+    cause=models.TextField('Шалтгаан',blank=True)
+    evidence=models.TextField('нотолгоо',blank=True)
+
+    class Meta:
+        db_table='development_gate3_cause_rows'
         ordering=['position','pk']
 
 

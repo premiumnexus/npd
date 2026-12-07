@@ -15,11 +15,11 @@ class LaunchDay14Tests(LaunchDay7Tests):
     def test_layout_numbering_and_unique_fields(self):
         html=self.client.get(self.url).content.decode()
         section=html.split('Day 14 – 14 дэх өдрийн шалгалт',1)[1].split('</section>',1)[0]
-        positions=[section.index('class="field-number">2.%s</span>'%n) for n in range(1,12)]
+        positions=[section.index('class="field-number">2.%s</span>'%n) for n in range(1,13)]
         self.assertEqual(positions,sorted(positions))
         self.assertEqual(section.count('class="required-star"'),5)
         form=self.client.get(self.url).context['checkpoint_cards'][1]['form']
-        self.assertEqual(len(form.fields),11)
+        self.assertEqual(len(form.fields),12)
         for key in form.fields:
             self.assertEqual(section.count('name="%s"'%key),0 if key=='achievement_percent' else 1)
         self.assertNotIn('class="field-number">1.',section)
@@ -66,6 +66,7 @@ class LaunchDay14Tests(LaunchDay7Tests):
 
     def test_missing_required_values_block_advancement_without_time_lock(self):
         LaunchCheckpoint.objects.create(development=self.food,day=7,**COMPLETE)
+        LaunchCheckpoint.objects.create(development=self.food,day=30,**COMPLETE)
         self.client.post(self.url,{'action':'submit'})
         self.food.refresh_from_db();self.assertEqual(self.food.stage,'launch')
         self.assertEqual(self.save().status_code,302)

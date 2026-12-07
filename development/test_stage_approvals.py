@@ -82,7 +82,7 @@ class StageApprovalTests(TestCase):
     def test_launch_moves_to_gate3_with_three_core_roles_without_director(self):
         food=self.food('launch')
         food.review_status='draft';food.save()
-        for day in (7,14):
+        for day in (7,14,30):
             LaunchCheckpoint.objects.create(development=food,day=day,checked_date=date(2026,11,30),
                                             sample_weight_g=100,sample_result='within',complaints_count=0)
         LaunchDecision.objects.create(development=food,decision='continue')

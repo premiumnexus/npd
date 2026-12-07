@@ -18,7 +18,7 @@ SELECTIONS = {
     3: {'lesson_tags': 'Gate3LessonTag', 'complaint_types':'Gate3ComplaintType'},
 }
 ROWS = {
-    3: {'lesson_rows':'Gate3LessonRow','improvement_actions':'Gate3ImprovementAction'},
+    3: {'lesson_rows':'Gate3LessonRow','cause_rows':'Gate3CauseRow','improvement_actions':'Gate3ImprovementAction'},
     2: {'nutrition_info':'Gate2Nutrition'},
     0: {'evidence': 'Gate0Evidence', 'competitor_benchmark': 'Gate0Competitor', 'analog_skus_sales_target': 'Gate0AnalogSKU',
         'cannibalisation': 'Gate0Cannibalisation'},
