@@ -32,10 +32,10 @@ class IngredientForm(MongolianModelForm):
         fields = ['name','supplier','unit','price']
 
 class Gate1LineForm(MongolianModelForm):
-    net_grams=forms.DecimalField(min_value=0,max_digits=15,decimal_places=3,required=False)
+    gross_grams=forms.DecimalField(min_value=0,max_digits=15,decimal_places=3,required=False)
     class Meta:
         model=RecipeLine
-        fields=['ingredient','net_grams','yield_factor','unit_price']
+        fields=['ingredient','gross_grams','unit_price']
     def __init__(self,*args,**kwargs):
         stage=kwargs.pop('stage','gate1')
         super().__init__(*args,**kwargs)
@@ -50,29 +50,28 @@ class Gate1LineForm(MongolianModelForm):
             'data-option-stage': stage, 'data-option-field': 'recipe_ingredient'})
         if stage == 'gate1':
             ingredient.widget.attrs['data-searchable-select']=''
-        self.fields['yield_factor'].required=False
         self.fields['unit_price'].required=False
-        self.fields['net_grams'].label='Нэг бүтээгдэхүүнд орох цэвэр жин (г)'
+        self.fields['gross_grams'].label='Нэг бүтээгдэхүүнд орох бохир жин (г)'
         self.fields['unit_price'].label='Түүхий эдийн үнэ (₮ / кг)'
         self.fields['unit_price'].help_text='Хоосон бол орцын сангийн үнийг авна.'
-        self.fields['yield_factor'].help_text='0.70 = 70% гарц. Өртөг = цэвэр жин / 1000 / гарц × кг үнэ.'
-        if self.instance.pk: self.initial['net_grams']=self.instance.net_grams
-        for key in ['net_grams','yield_factor','unit_price']:
+        if self.instance.pk: self.initial['gross_grams']=self.instance.gross_grams
+        for key in ['gross_grams','unit_price']:
             self.fields[key].widget.attrs['class']='costing-input'
     def clean(self):
         from decimal import Decimal,InvalidOperation
         data=super().clean()
-        grams=data.get('net_grams')
-        # Accept previous clients using kg, while the UI now uses grams.
-        if grams is None and self.data.get('quantity') is not None:
+        grams=data.get('gross_grams')
+        # Older clients may still post the previous grams key or quantities in kg.
+        if 'gross_grams' not in self.data:
             try:
-                grams=Decimal(self.data['quantity'])*1000
-                if not grams.is_finite() or grams<0: raise InvalidOperation()
-            except (InvalidOperation,ValueError,TypeError):
-                self.add_error('net_grams','Invalid quantity')
-        data['net_grams']=grams
+                raw=self.data.get('net_grams')
+                if raw is None and self.data.get('quantity') is not None:
+                    raw=Decimal(self.data['quantity'])*1000
+                grams=self.fields['gross_grams'].clean(raw)
+            except (forms.ValidationError,InvalidOperation,ValueError,TypeError):
+                self.add_error('gross_grams','Invalid quantity')
+        data['gross_grams']=grams
         self.instance.quantity=(grams or Decimal(0))/1000
-        if data.get('yield_factor') is None: data['yield_factor']=Decimal(1)
         if data.get('unit_price') is None and data.get('ingredient'):
             data['unit_price']=data['ingredient'].price
         return data

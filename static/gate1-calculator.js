@@ -7,11 +7,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     const ingredient=add.querySelector('[name="ingredient"]'),price=add.querySelector('[name="unit_price"]');
     const prices=()=>JSON.parse(ingredient.dataset.prices || '{}');
     const preview=()=>{
-      const grams=Number(add.querySelector('[name="net_grams"]').value);
-      const factor=Number(add.querySelector('[name="yield_factor"]').value || 1);
+      const grams=Number(add.querySelector('[name="gross_grams"]').value);
       const rate=price.value===''?Number(prices()[ingredient.value]):Number(price.value);
-      const valid=Array.from(add.elements).every(field=>!field.willValidate || field.validity.valid) && factor>=0.01 && factor<=1 && Number.isFinite(rate);
-      add.querySelector('[data-new-line-cost]').textContent=valid?'₮'+(grams/1000/factor*rate).toFixed(0):'—';
+      const valid=Array.from(add.elements).every(field=>!field.willValidate || field.validity.valid) && Number.isFinite(rate);
+      add.querySelector('[data-new-line-cost]').textContent=valid?'₮'+(grams/1000*rate).toFixed(0):'—';
     };
     ingredient.addEventListener('change',()=>{price.value=prices()[ingredient.value] || '';preview();});
     add.addEventListener('input',preview);
@@ -26,10 +25,9 @@ document.addEventListener('DOMContentLoaded',()=>{
   const update=()=>{
     let total=0,valid=true;
     rows.forEach(row=>{
-      const grams=read(row,'net_grams',Number(row.dataset.quantity)*1000);
-      const yieldFactor=read(row,'yield_factor',row.dataset.yield);
+      const grams=read(row,'gross_grams',Number(row.dataset.quantity)*1000);
       const price=read(row,'unit_price',row.dataset.price);
-      const cost=grams===null || yieldFactor===null || yieldFactor<=0 || price===null?null:grams/1000/yieldFactor*price;
+      const cost=grams===null || price===null?null:grams/1000*price;
       row.querySelector('[data-line-cost]').textContent=cost===null?'—':cost.toFixed(0);
       if(cost===null) valid=false; else total+=cost;
     });

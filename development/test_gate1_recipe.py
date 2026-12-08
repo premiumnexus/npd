@@ -116,7 +116,7 @@ class Gate1RecipeSectionTests(TestCase):
         self.assertEqual(self.food.lines.get().unit_price,Decimal(2500))
         self.client.post(self.url,{'action':'gate1_packaging_save','packaging':'100'})
         self.food.refresh_from_db()
-        self.assertEqual(self.food.unit_cost,Decimal('412.5'))
+        self.assertEqual(self.food.unit_cost,Decimal('350'))
         self.assertTrue(Gate1Form(tasting,food=self.food,submission=True).is_valid())
         self.client.post(self.url,{'action':'submit'})
         self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')

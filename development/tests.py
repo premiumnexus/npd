@@ -86,7 +86,7 @@ class DevelopmentTests(TestCase):
         payload={'vendor_invoice_price':'5800','typed_cogs':'1','final_cogs_invoice_price':'1','front_margin_percent':'99','margin_gap_points':'99','implied_vendor_margin_percent':'99'}
         form=Gate2Form(payload,food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
-        for key,expected in [('front_margin_percent','29.1'),('margin_gap_points','0.9'),('implied_vendor_margin_percent','21.1')]:
+        for key,expected in [('front_margin_percent','29.1'),('margin_gap_points','0.9'),('implied_vendor_margin_percent','36.5')]:
             self.assertEqual(form.cleaned_data[key].quantize(Decimal('.1'),rounding=ROUND_HALF_UP),Decimal(expected))
             self.assertEqual(form.initial[key],expected)
             self.assertTrue(form.fields[key].disabled)
@@ -136,15 +136,15 @@ class DevelopmentTests(TestCase):
         PackagingType.objects.get_or_create(code='test-pack',defaults={'name':'Test packaging'})
         save_gate1(self.food,{'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']})
         Gate0.objects.create(development=self.food,cogs_limit=Decimal(9000)/Decimal('1.1')*Decimal('.7')*Decimal('.98')*Decimal('.85'))
-        for grams,yield_factor,price,expected in [(200,'1',4000,800),(120,'.7',16000,2743),(60,'.85',5000,353),(30,'1',8000,240)]:
+        for grams,yield_factor,price,expected in [(200,'1',4000,800),(120,'.7',16000,1920),(60,'.85',5000,300),(30,'1',8000,240)]:
             line=RecipeLine.objects.create(food=self.food,ingredient=self.ingredient,quantity=Decimal(grams)/1000,yield_factor=Decimal(yield_factor),unit_price=price)
             self.assertEqual(line.cost.quantize(Decimal(1),rounding=ROUND_HALF_UP),expected)
-        self.assertEqual(self.food.unit_cost.quantize(Decimal(1),rounding=ROUND_HALF_UP),4486)
+        self.assertEqual(self.food.unit_cost.quantize(Decimal(1),rounding=ROUND_HALF_UP),3610)
         comparison=cost_comparison(self.food,'99999')
         self.assertEqual(comparison['cogs_status'],'Green')
-        self.assertEqual(comparison['cogs_gap_percent'].quantize(Decimal('.1')),Decimal('-6.0'))
+        self.assertEqual(comparison['cogs_gap_percent'].quantize(Decimal('.1')),Decimal('-24.3'))
         self.assertEqual(comparison['send_to_director'],'No')
-        self.food.packaging=1200;self.food.review_status='manager';self.food.save()
+        self.food.packaging=2200;self.food.review_status='manager';self.food.save()
         self.assertEqual(cost_comparison(self.food,None)['cogs_status'],'Red')
         self.user.groups.add(Group.objects.get(name='Fresh Food Manager'))
         self.assertIsNone(transition(self.user,self.food,'approve',''))
@@ -156,14 +156,14 @@ class DevelopmentTests(TestCase):
         from .gate1_typed import cost_comparison
         from .models import Gate0
         import json
-        for value in ['0','.009','1.01','-1']:
-            form=Gate1LineForm({'ingredient':self.ingredient.pk,'net_grams':'120','yield_factor':value})
+        for value in ['-1','not a number']:
+            form=Gate1LineForm({'ingredient':self.ingredient.pk,'gross_grams':value})
             self.assertFalse(form.is_valid(),value)
-        form=Gate1LineForm({'ingredient':self.ingredient.pk,'net_grams':'120','yield_factor':'.7','unit_price':'16000'})
+        form=Gate1LineForm({'ingredient':self.ingredient.pk,'gross_grams':'120','yield_factor':'.7','unit_price':'16000'})
         self.assertTrue(form.is_valid(),form.errors)
         line=form.save(commit=False);line.food=self.food;line.save()
         self.assertEqual(line.quantity,Decimal('.12'))
-        self.assertEqual(line.cost,Decimal('.12')/Decimal('.7')*16000)
+        self.assertEqual(line.cost,Decimal('1920'))
         self.food.lines.all().delete()
         Gate0.objects.create(development=self.food,cogs_limit=1000)
         for amount,status in [('1000','Green'),('1000.01','Amber'),('1050','Amber'),('1050.01','Red')]:
@@ -1147,32 +1147,32 @@ class DevelopmentTests(TestCase):
         response=self.client.post(url,{'action':'gate2_line_update','line':line.pk,'ingredient':self.ingredient.pk,'net_grams':'120','yield_factor':'.75','unit_price':'3000'})
         self.assertEqual(response.status_code,302)
         self.food.refresh_from_db()
-        self.assertEqual(self.food.unit_cost,Decimal('580'))
+        self.assertEqual(self.food.unit_cost,Decimal('460'))
         self.assertEqual(self.food.recipe_version,4)
         response=self.client.post(url,{'action':'gate2_line_add','ingredient':self.ingredient.pk,'net_grams':'80','yield_factor':'1','unit_price':'2000'})
         self.assertEqual(response.status_code,302)
         added=self.food.lines.exclude(pk=line.pk).get()
         self.food.refresh_from_db()
-        self.assertEqual(self.food.unit_cost,Decimal('740'))
+        self.assertEqual(self.food.unit_cost,Decimal('620'))
         self.assertEqual(self.food.recipe_version,5)
         self.assertEqual(self.client.post(url,{'action':'gate2_packaging_save','packaging':'250'}).status_code,302)
         self.food.refresh_from_db()
-        self.assertEqual(self.food.unit_cost,Decimal('890'))
+        self.assertEqual(self.food.unit_cost,Decimal('770'))
         self.assertEqual(self.food.recipe_version,6)
         self.assertEqual(self.client.post(url,{'action':'gate2_line_remove','line':added.pk}).status_code,302)
         self.food.refresh_from_db()
-        self.assertEqual(self.food.unit_cost,Decimal('730'))
+        self.assertEqual(self.food.unit_cost,Decimal('610'))
         self.assertEqual(self.food.recipe_version,7)
         page=self.client.get(url)
-        self.assertEqual(page.context['gate2form'].initial['final_cogs_invoice_price'],'730')
+        self.assertEqual(page.context['gate2form'].initial['final_cogs_invoice_price'],'610')
         self.assertNotIn('final_recipe_version',page.context['gate2form'].fields)
         self.assertEqual(self.food.activities.filter(text__startswith='Gate 2').count(),4)
         self.assertEqual(self.client.post(url,{'action':'gate2_save','final_cogs_invoice_price':'1','final_recipe_version':'999'}).status_code,302)
         saved=initial_brief(self.food)
-        self.assertEqual(Decimal(saved['final_cogs_invoice_price']),Decimal('730'))
+        self.assertEqual(Decimal(saved['final_cogs_invoice_price']),Decimal('610'))
         self.food.refresh_from_db()
         self.assertEqual(self.food.recipe_version,7)
-        self.assertEqual(self.client.get('/api/foods/%s/cost/' % self.food.pk).json()['unit_cost'],'730.00')
+        self.assertEqual(self.client.get('/api/foods/%s/cost/' % self.food.pk).json()['unit_cost'],'610.00')
 
     def test_gate2_recipe_edits_respect_permissions_validation_and_record_scope(self):
         self.food.stage='gate2'; self.food.recipe_version=3; self.food.save()
@@ -1185,7 +1185,7 @@ class DevelopmentTests(TestCase):
         for payload in payloads:
             self.assertEqual(self.client.post(url,payload).status_code,403)
         self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
-        for changed in [{'net_grams':'-1'},{'yield_factor':'0'},{'unit_price':'-1'}]:
+        for changed in [{'gross_grams':'-1'},{'gross_grams':'invalid'},{'unit_price':'-1'}]:
             response=self.client.post(url,{**payloads[0],**changed})
             self.assertEqual(response.status_code,200)
             self.assertTrue(response.context['ingredient_form'].errors)

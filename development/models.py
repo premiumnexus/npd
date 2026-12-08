@@ -198,9 +198,11 @@ class RecipeLine(models.Model):
     quantity = models.DecimalField(max_digits=12,decimal_places=3,validators=POSITIVE)
     unit_price = models.DecimalField(max_digits=14,decimal_places=2,validators=NONNEGATIVE)
     @property
-    def cost(self): return self.quantity/self.yield_factor*self.unit_price
+    def cost(self): return self.quantity*self.unit_price
     @property
-    def net_grams(self): return self.quantity*1000
+    def gross_grams(self): return self.quantity*1000
+    @property
+    def net_grams(self): return self.gross_grams
 
 class Activity(models.Model):
     food = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='activities')

@@ -261,6 +261,6 @@ class Gate1Form(forms.Form):
             if attachments-allowed: self.add_error(key,'Хавсралт энэ бүтээгдэхүүний талбарт хамаарахгүй байна.')
         if self.submission:
             lines=list(self.food.lines.select_related('ingredient')) if self.food else []
-            if not lines or any(line.quantity<=0 or line.ingredient.unit!='kg' or not Decimal('.01')<=line.yield_factor<=1 or line.unit_price<0 for line in lines):
-                self.add_error(None,'1.4 Жорын орц заавал бүртгэнэ. Орц бүрийн цэвэр жин 0-ээс их, гарц 0.01–1.00 байна.')
+            if not lines or any(line.quantity<=0 or line.ingredient.unit!='kg' or line.unit_price<0 for line in lines):
+                self.add_error(None,'1.4 Жорын орц заавал бүртгэнэ. Орц бүрийн бохир жин 0-ээс их байна.')
         return data

@@ -109,7 +109,7 @@ Maximum invoice price = price excluding VAT * (1 - CU margin / 100)
 COGS limit = maximum invoice price * (1 - rebate / 100) * (1 - vendor margin / 100)
 ```
 
-Gate 1's Жор ба өртөг section has repeatable trial records with individual files (1.1), recipe version (1.2), required ingredient rows (1.4), packaging cost (1.5), calculated COGS (1.6), Gate 0 section 3.10 limit (1.7), gap (1.8), status (1.9), manual COGS and reason (1.10), Amber/Red reason (1.11), action (1.12), and the inline supplier cost/quote file history (1.13). Drafts may be partial; submission and approval require at least one saved ingredient row with positive net weight and a valid yield. Trial decisions are Үргэлжлүүлэх, Батлагдсан and Зогсоох.
+Gate 1's Жор ба өртөг section has repeatable trial records with individual files (1.1), recipe version (1.2), required ingredient rows (1.4), packaging cost (1.5), calculated COGS (1.6), Gate 0 section 3.10 limit (1.7), gap (1.8), status (1.9), manual COGS and reason (1.10), Amber/Red reason (1.11), action (1.12), and the inline supplier cost/quote file history (1.13). Drafts may be partial; submission and approval require at least one saved ingredient row with positive gross weight. Trial decisions are Үргэлжлүүлэх, Батлагдсан and Зогсоох.
 
 Gate 1's Амт ба хэрэглэгч section contains required taster count of at least five (2.1), required internal tasting score from 1–5 (2.2), tasting record files (2.3), optional consumer test participant count (2.4), consumer liking from 1–9 (2.5), would-buy percentage (2.6) and consumer test result files (2.7). If participants are entered, 2.5 and 2.6 become required before submission or approval; a zero would-buy percentage is valid. Stars update as participants are entered or cleared. Partial draft saves remain available, and the G1-F1/G1-F2 file histories appear in this section.
 
@@ -137,14 +137,14 @@ Gate 2's Нэвтрүүлэлтийн маркетинг section contains the re
 
 Gate 2's 45 хоногийн зорилт section contains required target APSD (7.1), required 45-day write-off percentage (7.2), optional margin after write-offs (7.3) and optional target-change reason (7.4). Targets initially use Gate 0 values and remain editable; saved targets take precedence. Both submission and approval require 7.1 and 7.2, while partial drafts are allowed. The old same/changed selector and its field-locking behavior are removed.
 
-The shared recipe editor is in Gate 1 section 1.4 and Gate 2 section 2.1. It stores ingredient quantities per finished product, ingredient yield, captured price per kg, per-product packaging cost and label price. Gate 1 section 1.5 shows label price beside packaging cost; both contribute to calculated COGS and carry forward to Gate 2:
+The shared recipe editor is in Gate 1 section 1.4 and Gate 2 section 2.1. It stores gross ingredient quantities per finished product, captured price per kg, per-product packaging cost and label price. Gate 1 section 1.5 shows label price beside packaging cost; both contribute to calculated COGS and carry forward to Gate 2:
 
 ```text
-Ingredient cost = net grams / 1000 / ingredient yield * price per kg
+Ingredient cost = gross grams / 1000 * price per kg
 Unit COGS = sum(ingredient costs) + packaging per product + label price per product
 ```
 
-Draft editors can add, update and remove lines and edit packaging. An omitted line price uses the ingredient catalog price; saved lines retain their captured prices. Each successful recipe or packaging save increments the recipe version and records an activity. The API and CSV export use the same unit-cost calculation. Legacy batch size, batch yield, labor and overhead do not enter this calculation.
+Draft editors can add, update and remove lines and edit packaging. An omitted line price uses the ingredient catalog price; saved lines retain their captured prices. Each successful recipe or packaging save increments the recipe version and records an activity. The API and CSV export use the same unit-cost calculation. Legacy ingredient yield, batch size, batch yield, labor and overhead do not enter this calculation. Existing recorded weights are retained and treated as gross weights.
 
 When recipe lines exist, recipe COGS takes precedence. Otherwise the comparison uses Gate 1's optional typed COGS, then nonzero packaging and label cost. Gate 2 uses the shared recipe and Gate 1 fallback. Derived values are recalculated server-side and cannot be overridden by posted read-only values.
 
