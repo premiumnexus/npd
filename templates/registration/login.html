@@ -1,1 +1,20 @@
-{% extends 'base.html' %}{% load static %}{% block body_class %}login-page{% endblock %}{% block footer %}{% endblock %}{% block content %}<div class="login panel padded"><h1>Шинэ санаа<br>эндээс эхэлнэ.</h1><form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button class="button full">Нэвтрэх →</button></form></div><img class="login-signature" src="{% static 'login-signature.png' %}" alt="Signature" width="120" height="60">{% endblock %}
+{% extends 'base.html' %}{% load static %}
+{% block body_class %}login-page{% endblock %}
+{% block footer %}{% endblock %}
+{% block content %}
+<div class="login-layout">
+  <section class="login-story" aria-labelledby="login-story-heading">
+    <div class="login-story-top"><span class="login-story-tag">САНАА. ЖОР. БҮТЭЭГДЭХҮҮН.</span><span class="login-story-dot"></span></div>
+    <div class="login-story-copy"><h1 id="login-story-heading">Сайн санааг<br>сайн бүтээгдэхүүн<br>болгоё<span>.</span></h1><p>Бүтээгдэхүүн хөгжүүлэлтийн алхам бүрийг<br>нэг талбараас, нэг баг болж.</p></div>
+    <div class="lime-art" aria-hidden="true"><div class="lime-art-orbit"></div><div class="lime-art-fruit"><span></span><span></span><span></span><span></span></div><div class="lime-art-leaf"></div></div>
+    <div class="login-story-bottom"><span>Lime</span><span>Санаанаас бүтээгдэхүүн хүртэл ↗</span></div>
+  </section>
+  <section class="login panel padded" aria-labelledby="login-heading">
+    <div class="eyebrow">LIME АЖЛЫН ТАЛБАР</div>
+    <h2 id="login-heading">Эргэн тавтай морил.</h2>
+    <p class="login-intro">Нэвтэрч, хөгжүүлэлтээ үргэлжлүүлээрэй.</p>
+    <form method="post">{% csrf_token %}{{ form.as_p }}<input type="hidden" name="next" value="{{ next }}"><button class="button full">Нэвтрэх {% include 'ui_icon.html' with name='arrow' %}</button></form>
+    <div class="login-footnote">Сайн хоол зөв үйл явцаас эхэлнэ.</div>
+  </section>
+</div>
+{% endblock %}

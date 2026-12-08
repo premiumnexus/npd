@@ -1592,7 +1592,7 @@ class DevelopmentTests(TestCase):
             Food.objects.create(name=name,owner=self.user,due=due,stage=stage,completed=(name=='Finished'))
         response=self.client.get('/?q=does-not-exist')
         self.assertEqual(response.context['sla_due'],2)
-        self.assertContains(response,'Хугацаа тулсан ажил')
+        self.assertNotContains(response,'Хугацаа тулсан ажил')
 
     @patch('development.views.timezone.localdate',return_value=date(2026,12,15))
     def test_launch_statistics_use_calendar_dates_and_ignore_search(self,localdate):
@@ -1606,8 +1606,8 @@ class DevelopmentTests(TestCase):
         response=self.client.get('/?q=does-not-exist')
         self.assertEqual(response.context['production_this_month'],2)
         self.assertEqual(response.context['market_launches_this_year'],2)
-        self.assertContains(response,'Энэ сард үйлдвэрлэх')
-        self.assertContains(response,'Энэ онд зах зээлд гарсан')
+        self.assertNotContains(response,'Энэ сард үйлдвэрлэх')
+        self.assertNotContains(response,'Энэ онд зах зээлд гарсан')
         self.assertEqual(len(response.context['foods']),0)
 
     def test_legacy_sections_and_write_actions_retired(self):
