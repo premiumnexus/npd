@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.contrib.auth.models import User
 from django.test import TestCase
 
@@ -27,14 +29,16 @@ class Gate3TimingTests(TestCase):
             self.assertEqual(html.count('name="%s"'%key),1)
             self.assertIn('name="%s"'%key,section)
         self.assertIn('Gate 0 1.6-аас',section)
-        self.assertIn('Gate 2 5.1-ээс',section)
+        self.assertIn('Launch GO Бодитоор нэвтрүүлсэн огноо-оос',section)
         self.assertIn('Gate 2 5.4-өөс',section)
         self.assertLess(html.index('<legend>Хугацаа</legend>'),html.index('name="sales_vs_target"'))
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
 
     def test_values_copy_sources_and_posted_overrides_are_ignored(self):
         save_gate0(self.food,{'planned_launch_date':'2026-11-01'})
-        save_gate2(self.food,{'launch_date':'2026-11-10','launch_date_change_reason':'Supplier delay'})
+        save_gate2(self.food,{'launch_date':'2026-11-05','launch_date_change_reason':'Supplier delay'})
+        self.food.market_launch_date=date(2026,11,10)
+        self.food.save(update_fields=['market_launch_date'])
         form=Gate3Form(food=self.food)
         self.assertEqual([form.initial[key] for key in form.timing_keys],['2026-11-01','2026-11-10',9,'Supplier delay'])
         self.assertTrue(all(form.fields[key].disabled for key in form.timing_keys))
@@ -43,6 +47,23 @@ class Gate3TimingTests(TestCase):
         saved=initial_brief(self.food)
         self.assertEqual([saved[key] for key in form.timing_keys],['2026-11-01','2026-11-10',9,'Supplier delay'])
         save_gate2(self.food,{'launch_date':'2026-10-31','launch_date_change_reason':'Earlier delivery'})
+        self.food.market_launch_date=date(2026,10,30)
+        self.food.save(update_fields=['market_launch_date'])
         saved=initial_brief(self.food)
+        self.assertEqual(saved['actual_launch_date'],'2026-10-30')
         self.assertEqual(saved['launch_days_late'],0)
         self.assertEqual(saved['launch_delay_reason'],'Earlier delivery')
+
+    def test_launch_go_date_is_used_after_transition_and_blank_has_no_gate2_fallback(self):
+        save_gate0(self.food,{'planned_launch_date':'2026-12-01'})
+        save_gate2(self.food,{'launch_date':'2026-12-02'})
+        self.assertEqual(initial_brief(self.food)['actual_launch_date'],'')
+        self.assertIsNone(initial_brief(self.food)['launch_days_late'])
+        self.food.stage='launch';self.food.save()
+        response=self.client.post(self.url,{'action':'launch_date_save','market_launch_date':'2026-12-08'})
+        self.assertEqual(response.status_code,302)
+        self.food.refresh_from_db()
+        self.food.stage='gate3';self.food.save()
+        response=self.client.get(self.url)
+        self.assertEqual(response.context['gate3form'].initial['actual_launch_date'],'2026-12-08')
+        self.assertEqual(response.context['gate3form'].initial['launch_days_late'],7)

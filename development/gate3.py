@@ -3,7 +3,7 @@ from django.db import transaction
 
 FIELDS = [
     ('1.1','planned_vs_actual_launch_date','Төлөвлөсөн огноо (Gate 0 1.6-аас)'),
-    ('1.2','actual_launch_date','Нэвтрүүлсэн огноо (Gate 2 5.1-ээс)'),
+    ('1.2','actual_launch_date','Нэвтрүүлсэн огноо (Launch GO Бодитоор нэвтрүүлсэн огноо-оос)'),
     ('1.3','launch_days_late','Хоцорсон хоног'),
     ('1.4','launch_delay_reason','Хоцорсон шалтгаан (Gate 2 5.4-өөс)'),
     ('2.1','sales_vs_target','45 хоногийн бодит APSD'),

@@ -24,6 +24,18 @@
         {% if field.name == 'complaints_closed' %}{% for slot in gate3slots %}{% if slot.key == 'G3-F3' %}{% include 'gate_file_slot.html' %}{% endif %}{% endfor %}{% endif %}
       {% endfor %}
       </div>
+      <section class="gate3-launch-nps" aria-labelledby="launch-nps-heading">
+        <h3 id="launch-nps-heading">Нэвтрүүлэлтийн шатны NPS оноо</h3>
+        {% with summary=gate3form.launch_nps_summary %}
+        <dl class="gate3-launch-nps-scores">
+          {% for row in summary.rows %}
+          <div><dt>Day {{ row.day }} · Launch GO {{ row.source }}</dt><dd data-launch-nps-day="{{ row.day }}">{{ row.score|floatformat:2|default_if_none:'—'|default:'—' }}</dd></div>
+          {% endfor %}
+          <div><dt>Дундаж NPS оноо</dt><dd data-launch-nps-average>{{ summary.average|floatformat:2|default_if_none:'—'|default:'—' }}</dd></div>
+        </dl>
+        <small>Launch GO 1.10, 2.10, 3.10-аас автоматаар авна. Дундажийг бүртгэгдсэн {{ summary.count }}/3 оноогоор тооцно.</small>
+        {% endwith %}
+      </section>
     </fieldset>
     {% if gate3form.has_promotion %}
     <fieldset class="gate0-identity gate3-promotion">
@@ -50,7 +62,7 @@
     {% include 'gate0_fields.html' with form=gate3form fields=gate3form.remaining_fields hide_form_messages=True form_id='gate3-brief-form' %}
     {% if editable %}<button class="button" form="gate3-brief-form" name="action" value="gate3_save">Хадгалах</button>{% endif %}
 </section>
-<script src="{% static 'gate3-sales.js' %}?v=4" defer></script>
+<script src="{% static 'gate3-sales.js' %}?v=5" defer></script>
 <script src="{% static 'gate3-quality.js' %}?v=1" defer></script>
 {% if gate3form.has_promotion %}<script src="{% static 'gate3-promotion.js' %}?v=1" defer></script>{% endif %}
 <script src="{% static 'gate3-lessons.js' %}?v=1" defer></script>

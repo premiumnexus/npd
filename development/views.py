@@ -20,7 +20,7 @@ from .timing import record_transition,gate_timing
 from .pictures import ProcessPictureForm
 from .models import ProcessPicture
 from .db import write_transaction
-from .launch import checkpoint_cards,can_edit_checkpoint,checkpoint_slots,CheckpointForm,save_checkpoint,LaunchDecisionForm,save_launch_decision
+from .launch import checkpoint_cards,can_edit_checkpoint,checkpoint_slots,CheckpointForm,save_checkpoint,LaunchDecisionForm,save_launch_decision,LaunchDateForm
 
 @login_required
 def lessons(request):
@@ -105,6 +105,8 @@ def detail(request,pk):
         gate2form = Gate2Form(initial=initial_gate2(food),food=food)
         gate3form = Gate3Form(initial=initial_gate3(food),food=food)
         launch_decision_form=LaunchDecisionForm(food=food)
+        launch_date_form=LaunchDateForm(food=food)
+        for field in launch_date_form.fields.values(): field.disabled=not editable
         for field in launch_decision_form.fields.values(): field.disabled=not editable
         for field in gate3form.fields.values(): field.disabled = field.disabled or not editable
         for field in gate2form.fields.values(): field.disabled = field.disabled or not editable
@@ -123,7 +125,7 @@ def detail(request,pk):
                         card['form']=checkpoint_error['form']
                         for upload in card['upload_fields']:
                             upload['field']=card['form'][upload['field'].name]
-            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'pictures':food.pictures.all(),'picture_form':picture_form,'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,'submit_errors':submit_errors,**rights})
+            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'pictures':food.pictures.all(),'picture_form':picture_form,'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'launch_date_form':launch_date_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,'submit_errors':submit_errors,**rights})
         if request.method == 'POST':
             action = request.POST.get('action')
             if action == 'picture_upload':
@@ -193,6 +195,13 @@ def detail(request,pk):
                             text='Launch GO / Day %s / %s' % (day,label),
                             attachment=uploaded,attachment_name=uploaded.name[:255],
                             attachment_stage='launch',attachment_slot=slot)
+            elif action == 'launch_date_save':
+                if food.stage!='launch' or not editable: return HttpResponseForbidden('Launch GO огноог засах эрхгүй байна.')
+                launch_date_form=LaunchDateForm(request.POST,food=food)
+                if not launch_date_form.is_valid(): return render_page()
+                food.market_launch_date=launch_date_form.cleaned_data['market_launch_date']
+                food.save(update_fields=['market_launch_date','updated'])
+                Activity.objects.create(food=food,actor=request.user,text='Launch GO / Бодитоор нэвтрүүлсэн огноо: '+(food.market_launch_date.isoformat() if food.market_launch_date else '—'))
             elif action == 'launch_decision_save':
                 if food.stage!='launch' or not editable: return HttpResponseForbidden('Launch GO шийдвэрийг засах эрхгүй байна.')
                 launch_decision_form=LaunchDecisionForm(request.POST,food=food)

@@ -35,7 +35,7 @@ class Gate3SalesTests(TestCase):
         section = html.split('<fieldset class="gate0-identity gate3-sales"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Борлуулалт ба ашиг</legend>', section)
         self.assertIn('<small><em>Зорилтоо биелүүлсэн үү?</em></small>', section)
-        self.assertIn('Gate 2 2.8 − Gate 0 3.9', section)
+        self.assertIn('Gate 0 3.9 − Gate 3 2.4', section)
         positions = [section.index('class="field-number">2.%s</span>' % n) for n in range(1,10)]
         self.assertEqual(positions, sorted(positions))
         for index,key in enumerate(Gate3Form.sales_keys,1):
@@ -69,14 +69,14 @@ class Gate3SalesTests(TestCase):
         self.assertEqual(response.status_code,302)
         saved = initial_brief(self.food)
         for key,expected in [('sales_target',10),('writeoff_target',5),('margin_target',25),
-                             ('margin_after_writeoff',-7),('sales_difference',2),('sales_attainment_percent',120),
+                             ('margin_after_writeoff',30),('sales_difference',2),('sales_attainment_percent',120),
                              ('availability',Decimal('4.5'))]:
             self.assertEqual(Decimal(saved[key]),expected,key)
         self.assertEqual(saved['sales_status'],'Green')
         self.assertIn('120.00%', saved['sales_performance'])
         self.assertFalse(GateDataArchive.objects.filter(gate='gate3').exists())
         record = Gate3.objects.get(pk=self.food.pk)
-        self.assertEqual(record.margin_after_writeoff,-7)
+        self.assertEqual(record.margin_after_writeoff,30)
         self.assertEqual(record.sales_vs_target,12)
         form = Gate3Form(initial=saved,food=self.food)
         for key in ('sales_target','sales_performance','writeoff_target','margin_after_writeoff','margin_target'):
@@ -98,24 +98,31 @@ class Gate3SalesTests(TestCase):
     def test_drafts_missing_sources_and_negative_profit(self):
         form = Gate3Form({},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
-        self.assertEqual(form.cleaned_data['margin_after_writeoff'],-7)
+        self.assertIsNone(form.cleaned_data['margin_after_writeoff'])
         save_gate2(self.food, {'vendor_invoice_price':'800'})
         form = Gate3Form({'writeoff_percent_of_cost':'40'},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
-        self.assertEqual(form.cleaned_data['margin_after_writeoff'],-17)
+        self.assertEqual(form.cleaned_data['margin_after_writeoff'],-3)
         save_gate2(self.food, {'day45_units_store_day':'10'})
         form = Gate3Form({'writeoff_percent_of_cost':'7','margin_after_writeoff':'99'},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
-        self.assertIsNone(form.cleaned_data['margin_after_writeoff'])
+        self.assertEqual(form.cleaned_data['margin_after_writeoff'],30)
 
-    def test_gate3_writeoff_and_cogs_do_not_change_formula(self):
-        for writeoff in ('', '0', '50', '100'):
-            form = Gate3Form({'writeoff_percent_of_cost':writeoff},food=self.food)
+    def test_gate3_writeoff_changes_profit_and_cogs_do_not(self):
+        for writeoff,expected in (('',None),('0',37),('50',-13),('100',-63)):
+            form=Gate3Form({'writeoff_percent_of_cost':writeoff},food=self.food)
             self.assertTrue(form.is_valid(),form.errors)
-            self.assertEqual(form.cleaned_data['margin_after_writeoff'],-7)
+            self.assertEqual(form.cleaned_data['margin_after_writeoff'],expected)
+        save_brief(self.food,{'writeoff_percent_of_cost':'7'})
         self.food.packaging=Decimal('12')
         self.food.save()
-        self.assertEqual(Decimal(initial_brief(self.food)['margin_after_writeoff']),-7)
+        self.assertEqual(Decimal(initial_brief(self.food)['margin_after_writeoff']),30)
+
+    def test_requested_example(self):
+        save_gate0(self.food,{'cu_margin':'30','vendor_rebate':'5'})
+        form=Gate3Form({'writeoff_percent_of_cost':'11'},food=self.food)
+        self.assertTrue(form.is_valid(),form.errors)
+        self.assertEqual(form.cleaned_data['margin_after_writeoff'],Decimal('22.50'))
 
     def test_supplied_values_are_validated(self):
         for key,value in [('sales_vs_target','-1'),('writeoff_percent_of_cost','-1'),
@@ -136,23 +143,24 @@ class Gate3SalesTests(TestCase):
 
     def test_sources_refresh_on_read_and_helper_saves_recalculate_profit(self):
         save_brief(self.food, {'sales_vs_target':'12','writeoff_percent_of_cost':'7','margin_after_writeoff':'99'})
-        self.assertEqual(Gate3.objects.get(pk=self.food.pk).margin_after_writeoff,-7)
+        self.assertEqual(Gate3.objects.get(pk=self.food.pk).margin_after_writeoff,30)
         save_gate2(self.food, {'vendor_invoice_price':'600','day45_units_store_day':'20',
                               'day45_writeoff_percent':'4','day45_margin_percent':'35'})
         saved = initial_brief(self.food)
-        self.assertEqual(Decimal(saved['margin_after_writeoff']),3)
+        self.assertEqual(Decimal(saved['margin_after_writeoff']),30)
         self.assertEqual(Decimal(saved['sales_target']),20)
         self.assertEqual(Decimal(saved['writeoff_target']),4)
         self.assertEqual(Decimal(saved['margin_target']),35)
         self.assertEqual(saved['sales_status'],'Red')
 
     def test_gate0_total_margin_refreshes_and_missing_source_stays_blank(self):
+        save_brief(self.food, {'writeoff_percent_of_cost':'7'})
         save_gate0(self.food, {'target_shelf_price':'1100','cu_margin':'20','vendor_rebate':'10'})
-        self.assertEqual(Decimal(initial_brief(self.food)['margin_after_writeoff']),2)
-        save_brief(self.food, {'margin_after_writeoff':'999'})
-        self.assertEqual(Gate3.objects.get(pk=self.food.pk).margin_after_writeoff,2)
+        self.assertEqual(Decimal(initial_brief(self.food)['margin_after_writeoff']),21)
+        save_brief(self.food, {'writeoff_percent_of_cost':'7','margin_after_writeoff':'999'})
+        self.assertEqual(Gate3.objects.get(pk=self.food.pk).margin_after_writeoff,21)
         save_gate0(self.food, {'target_shelf_price':'1100','cu_margin':'0','vendor_rebate':'0'})
-        self.assertEqual(Decimal(initial_brief(self.food)['margin_after_writeoff']),30)
+        self.assertEqual(Decimal(initial_brief(self.food)['margin_after_writeoff']),-7)
         save_gate0(self.food, {'target_shelf_price':'1100','cu_margin':'20'})
         form = Gate3Form({'margin_after_writeoff':'999'},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)

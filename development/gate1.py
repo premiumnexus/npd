@@ -9,7 +9,8 @@ FIELDS = [
     ('2.4','consumer_test','Туршилтад оролцсон хэрэглэгчдийн тоо'),
     ('2.5','consumer_liking','Таалагдсан үнэлгээ (1–5)'),
     ('2.6','consumer_would_buy_percent','Зорилтот үнээр худалдан авах хувь (%)'),
-    ('1.6','estimated_cogs_vs_limit','Тооцоолсон COGS = орц + савлагаа'),
+    ('1.5','label_price','Шошгын үнэ (₮)'),
+    ('1.6','estimated_cogs_vs_limit','Тооцоолсон COGS = орц + савлагаа + шошгын үнэ'),
     ('1.7','cogs_limit','Gate 0 COGS хязгаар (Gate 0 3.10-аас)'),
     ('1.8','cogs_gap_percent','COGS зөрүү (%)'),
     ('1.9','cogs_status','COGS төлөв'),
@@ -94,6 +95,7 @@ from .gate1_typed import Gate1Form
 def initial_brief(food):
     from .gate_storage import read_gate, serialize
     data=read_gate(1,food)
+    data['label_price']=serialize(food.label_price)
     from .gate1_typed import cost_comparison
     data.update({key:serialize(value) for key,value in cost_comparison(food,data.get('typed_cogs')).items()})
     return data
@@ -104,10 +106,15 @@ def save_brief(food,data,user=None):
     from .gate_storage import save_gate
     payload=dict(data)
     price=payload.pop('packaging_unit_price',None)
+    label_price=payload.pop('label_price',None)
+    if label_price is not None:
+        food.label_price=food._meta.get_field('label_price').clean(label_price,food)
+        food.save(update_fields=['label_price','updated'])
     if price is not None:
         price=food._meta.get_field('packaging').clean(price,food)
         food.packaging=price
         food.save(update_fields=['packaging','updated'])
+    if price is not None or label_price is not None:
         from .gate1_typed import cost_comparison
         payload.update(cost_comparison(food,data.get('typed_cogs')))
     for key,slot in [('trial_log','G1-F1'),('raw_material_spec_price_moq_second_source','G1-F4')]:

@@ -32,7 +32,7 @@ class MaterialRow(AttachmentRow):
     file=forms.FileField(label='Түүхий эдийн техникийн тодорхойлолт',required=False)
     attachment=forms.IntegerField(min_value=1,required=False,widget=forms.HiddenInput)
 
-def cost_comparison(food,typed_cogs,packaging=None):
+def cost_comparison(food,typed_cogs,packaging=None,label_price=None):
     from .gate0 import initial_brief
     def decimal(value):
         try:
@@ -41,12 +41,14 @@ def cost_comparison(food,typed_cogs,packaging=None):
         except (ValueError,TypeError,InvalidOperation): return None
     typed=decimal(typed_cogs)
     pack=decimal(packaging) if packaging is not None else (food.packaging if food else Decimal(0))
+    label=decimal(label_price) if label_price is not None else (food.label_price if food else Decimal(0))
+    pack=pack+label if pack is not None and label is not None else None
     cogs=(food.ingredient_cost+pack if pack is not None else None) if food and food.lines.exists() else (typed if typed is not None else (pack if pack else None))
     limit=decimal(initial_brief(food).get('cogs_limit')) if food else None
     policy=COGSComparisonPolicy.objects.first()
     result={'estimated_cogs_vs_limit':cogs,'cogs_limit':limit,'cogs_status':'Хүлээгдэж байна','cogs_source':'Гараар оруулсан' if typed is not None else ('Орцын тооцоо' if cogs is not None else '')}
     band=policy.amber_band_percent if policy else Decimal('5')
-    if food and food.lines.exists(): result['cogs_source']='Орцын тооцоо + савлагаа'
+    if food and food.lines.exists(): result['cogs_source']='Орцын тооцоо + савлагаа + шошгын үнэ'
     result.update({'cogs_gap_percent':None,'amber_band':band,'send_to_director':''})
     if cogs is None or limit is None or limit<=0: return result
     gap=(cogs/limit-1)*100
@@ -58,7 +60,7 @@ def cost_comparison(food,typed_cogs,packaging=None):
 
 class Gate1Form(forms.Form):
     marketing_keys=('marketing_name','marketing_key_message','marketing_brief')
-    recipe_keys=('trial_log','recipe_version_internal_tasting','typed_cogs','typed_cogs_reason','estimated_cogs_vs_limit','cogs_limit','cogs_gap_percent','cogs_status','amber_band','send_to_director','cogs_source','cogs_reason','cogs_action')
+    recipe_keys=('trial_log','recipe_version_internal_tasting','label_price','typed_cogs','typed_cogs_reason','estimated_cogs_vs_limit','cogs_limit','cogs_gap_percent','cogs_status','amber_band','send_to_director','cogs_source','cogs_reason','cogs_action')
     tasting_keys=('taster_count','tasting_score','consumer_test','consumer_liking','consumer_would_buy_percent')
     material_keys=('raw_material_spec_price_moq_second_source',)
     production_keys=('capacity_equipment_fit','capacity_units_day','capacity_constraint','constraint_details','new_equipment_required','manufacturer_haccp')
@@ -139,10 +141,13 @@ class Gate1Form(forms.Form):
         add('consumer_liking','Таалагдсан үнэлгээ (1–5)','2.5',num(1,5))
         add('consumer_would_buy_percent','Зорилтот үнээр худалдан авах хувь (%)','2.6',num(0,100))
         add('typed_cogs','COGS гараар оруулах (₮)','1.10',num())
+        add('label_price','Шошгын үнэ (₮)','1.5',forms.DecimalField(min_value=0,max_digits=12,decimal_places=2))
+        self.initial.setdefault('label_price',food.label_price if food else Decimal(0))
+        self.fields['label_price'].widget.attrs['data-label-price']=True
         add('typed_cogs_reason','COGS гараар оруулах шалтгаан','1.10',text())
         if food and food.lines.exists():
             self.fields['typed_cogs'].disabled=True
-            self.fields['typed_cogs'].help_text='Жорын орц бүртгэлтэй тул COGS-ийг орц ба савлагаанаас тооцно.'
+            self.fields['typed_cogs'].help_text='Жорын орц бүртгэлтэй тул COGS-ийг орц, савлагаа ба шошгын үнээс тооцно.'
         for key,label in [('estimated_cogs_vs_limit','Тооцоолсон COGS (₮)'),('cogs_limit','Gate 0 COGS хязгаар (₮)'),('cogs_status','COGS төлөв'),('cogs_gap_percent','COGS зөрүү (%)'),('amber_band','Amber босго (%)'),('send_to_director','Merchandising Director руу шилжүүлэх эсэх'),('cogs_source','COGS эх үүсвэр')]:
             add(key,label,'1.3',forms.CharField(disabled=True))
             self.fields[key].widget.attrs['class']='costing-result'
@@ -239,13 +244,16 @@ class Gate1Form(forms.Form):
                     self.initial[key]=[] if isinstance(field,RowsField) else ''
         raw=self.data.get('typed_cogs') if self.is_bound else self.initial.get('typed_cogs')
         price=self.data.get('packaging_unit_price') if self.is_bound else self.initial.get('packaging_unit_price')
-        self.initial.update(cost_comparison(food,raw,packaging=price))
+        label=self.data.get('label_price') if self.is_bound else self.initial.get('label_price')
+        self.initial.update(cost_comparison(food,raw,packaging=price,label_price=label))
 
     def clean(self):
         data=super().clean()
         if 'packaging_unit_price' in self.data and 'packaging_unit_price' not in self.errors:
             data['packaging_unit_price']=data.get('packaging_unit_price') or Decimal(0)
-        data.update(cost_comparison(self.food,data.get('typed_cogs'),packaging=data.get('packaging_unit_price')))
+        if 'label_price' in self.data and 'label_price' not in self.errors:
+            data['label_price']=data.get('label_price') or Decimal(0)
+        data.update(cost_comparison(self.food,data.get('typed_cogs'),packaging=data.get('packaging_unit_price'),label_price=data.get('label_price')))
         from .models import Gate1File
         for key,slot in [('trial_log','G1-F1'),('raw_material_spec_price_moq_second_source','G1-F4')]:
             attachments={row['attachment'] for row in data.get(key,[]) if row.get('attachment')}

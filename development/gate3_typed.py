@@ -63,7 +63,7 @@ def derived_values(food,data):
         try: return value if isinstance(value,date) else date.fromisoformat(str(value))
         except (ValueError,TypeError): return None
     planned=date_value(original.get('planned_launch_date'))
-    actual=date_value(launch.get('launch_date'))
+    actual=date_value(food.market_launch_date) if food else None
     late=max(0,(actual-planned).days) if planned and actual else None
     result={
         'planned_vs_actual_launch_date':str(planned) if planned else '',
@@ -71,10 +71,10 @@ def derived_values(food,data):
         'launch_days_late':late,
         'launch_delay_reason':launch.get('launch_date_change_reason') or '',
     }
-    front_margin=decimal(launch.get('front_margin_percent'))
     total_margin=decimal(original.get('cu_total_margin'))
-    result['margin_after_writeoff']=((front_margin-total_margin).quantize(Decimal('0.01'))
-                                     if front_margin is not None and total_margin is not None else None)
+    writeoff=decimal(data.get('writeoff_percent_of_cost'))
+    from .target_costing import after_writeoff_margin
+    result['margin_after_writeoff']=after_writeoff_margin(total_margin,writeoff)
     has_promotion=launch.get('marketing_has_promotion')=='yes'
     promotion_cost=decimal(launch.get('marketing_budget')) if has_promotion else None
     promotion_profit=decimal(data.get('promotion_incremental_profit'))
@@ -147,6 +147,15 @@ class Gate3Form(forms.Form):
     def quality_fields(self): return [self[key] for key in self.quality_keys]
 
     @property
+    def launch_nps_summary(self):
+        scores={row.day:row.nps_percent for row in self.food.launch_checkpoints.all()} if self.food else {}
+        rows=[{'day':day,'source':'%s.10'%index,'score':scores.get(day)}
+              for index,day in enumerate((7,14,30),1)]
+        values=[row['score'] for row in rows if row['score'] is not None]
+        return {'rows':rows,'count':len(values),
+                'average':sum(values,Decimal(0))/len(values) if values else None}
+
+    @property
     def promotion_fields(self): return [self[key] for key in self.promotion_keys] if self.has_promotion else []
 
     @property
@@ -179,7 +188,7 @@ class Gate3Form(forms.Form):
         def readonly(): return forms.CharField(disabled=True)
         yesno=[('yes','Тийм'),('no','Үгүй')]
         add('planned_vs_actual_launch_date','Төлөвлөсөн огноо (Gate 0 1.6-аас)','1.1',readonly())
-        add('actual_launch_date','Нэвтрүүлсэн огноо (Gate 2 5.1-ээс)','1.2',readonly())
+        add('actual_launch_date','Нэвтрүүлсэн огноо (Launch GO Бодитоор нэвтрүүлсэн огноо-оос)','1.2',readonly())
         add('launch_days_late','Хоцорсон хоног','1.3',readonly())
         add('launch_delay_reason','Хоцорсон шалтгаан (Gate 2 5.4-өөс)','1.4',forms.CharField(disabled=True,widget=forms.Textarea(attrs={'rows':2})))
         add('sales_vs_target','45 хоногийн бодит APSD','2.1',number())
@@ -188,8 +197,11 @@ class Gate3Form(forms.Form):
         self.fields['sales_performance'].help_text+=' Ногоон ≥100%, Шар ≥80% ба <100%, Улаан <80%. Зөрүү = бодит − зорилт.'
         add('writeoff_percent_of_cost','45 хоногийн бодит акт %','2.4',number(0,100))
         add('writeoff_target','Акт зорилт (Gate 2 7.2-оос)','2.5',readonly())
-        add('margin_after_writeoff','Бодит актын дараах ашиг % (= Gate 2 2.8 − Gate 0 3.9)','2.6',readonly())
-        self.fields['margin_after_writeoff'].help_text+=' Автоматаар тооцоолно: Gate 2 2.8 − Gate 0 3.9.'
+        add('margin_after_writeoff','Бодит актын дараах ашиг % (= Gate 0 3.9 − Gate 3 2.4)','2.6',readonly())
+        self.fields['margin_after_writeoff'].help_text+=' Автоматаар тооцоолно: Gate 0 3.9 − Gate 3 2.4.'
+        from .gate0 import initial_brief as gate0_data
+        total_margin=gate0_data(food).get('cu_total_margin') if food else None
+        self.fields['margin_after_writeoff'].widget.attrs['data-total-margin']=str(total_margin) if total_margin is not None else ''
         add('margin_target','Ашгийн зорилт (Gate 2 7.3-аас)','2.7',readonly())
         add('availability','Бараагүй байсан дэлгүүр-хоног (%)','2.8',forms.CharField(max_length=200))
         self.fields['availability'].help_text+=' Энэ нь бараа тасарсан дэлгүүр-хоногийн хувь юм.'

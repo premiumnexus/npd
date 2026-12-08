@@ -35,7 +35,10 @@ document.addEventListener('DOMContentLoaded',()=>{
     });
     const packaging=document.querySelector('[data-packaging-unit-price]') || root.querySelector('[name="packaging"]');
     const pack=packaging?(packaging.validity.valid?Number(packaging.value):NaN):Number(root.querySelector('[data-packaging]').dataset.packaging);
-    total+=pack;
+    const labelInput=root.querySelector('[name="label_price"]');
+    const labelCost=labelInput?(labelInput.validity.valid?Number(labelInput.value):NaN):Number(root.dataset.labelPrice || 0);
+    const extras=pack+labelCost;
+    total+=extras;
     valid=valid && Number.isFinite(total);
     if(rows.length===0){
       const typed=root.querySelector('[name="typed_cogs"]');
@@ -44,7 +47,7 @@ document.addEventListener('DOMContentLoaded',()=>{
         total=Number(raw);
         valid=Number.isFinite(total) && total>=0 && (!typed || typed.validity.valid);
       }else{
-        valid=valid && pack>0;
+      valid=valid && extras>0;
       }
     }
     root.querySelector('[data-recipe-total]').textContent=valid?'₮'+total.toFixed(0):'—';

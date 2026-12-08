@@ -137,16 +137,16 @@ Gate 2's Нэвтрүүлэлтийн маркетинг section contains the re
 
 Gate 2's 45 хоногийн зорилт section contains required target APSD (7.1), required 45-day write-off percentage (7.2), optional margin after write-offs (7.3) and optional target-change reason (7.4). Targets initially use Gate 0 values and remain editable; saved targets take precedence. Both submission and approval require 7.1 and 7.2, while partial drafts are allowed. The old same/changed selector and its field-locking behavior are removed.
 
-The shared recipe editor is in Gate 1 section 1.4 and Gate 2 section 2.1. It stores ingredient quantities per finished product, ingredient yield, captured price per kg and per-product packaging cost:
+The shared recipe editor is in Gate 1 section 1.4 and Gate 2 section 2.1. It stores ingredient quantities per finished product, ingredient yield, captured price per kg, per-product packaging cost and label price. Gate 1 section 1.5 shows label price beside packaging cost; both contribute to calculated COGS and carry forward to Gate 2:
 
 ```text
 Ingredient cost = net grams / 1000 / ingredient yield * price per kg
-Unit COGS = sum(ingredient costs) + packaging per product
+Unit COGS = sum(ingredient costs) + packaging per product + label price per product
 ```
 
 Draft editors can add, update and remove lines and edit packaging. An omitted line price uses the ingredient catalog price; saved lines retain their captured prices. Each successful recipe or packaging save increments the recipe version and records an activity. The API and CSV export use the same unit-cost calculation. Legacy batch size, batch yield, labor and overhead do not enter this calculation.
 
-When recipe lines exist, recipe COGS takes precedence. Otherwise the comparison uses Gate 1's optional typed COGS, then nonzero packaging cost. Gate 2 uses the shared recipe and Gate 1 fallback. Derived values are recalculated server-side and cannot be overridden by posted read-only values.
+When recipe lines exist, recipe COGS takes precedence. Otherwise the comparison uses Gate 1's optional typed COGS, then nonzero packaging and label cost. Gate 2 uses the shared recipe and Gate 1 fallback. Derived values are recalculated server-side and cannot be overridden by posted read-only values.
 
 Both Gate 1 and Gate 2 show COGS status against the Gate 0 limit:
 
@@ -173,7 +173,7 @@ Anyone can submit Launch GO for review after completing required fields, without
 
 Gate 3 opens with the Хугацаа section and subtitle Төлөвлөсөн хугацаандаа гарсан уу? Fields 1.1–1.4 show the planned date from Gate 0 1.6, actual launch date from Gate 2 5.1, calculated late days (zero for early/on-time launches) and the delay reason from Gate 2 5.4. These source and calculated fields are read-only; posted overrides are ignored.
 
-Gate 3's **Борлуулалт ба ашиг** section asks *Зорилтоо биелүүлсэн үү?* Fields 2.1–2.8 contain actual 45-day APSD, target APSD from Gate 2 7.1, APSD difference/attainment/status, actual write-off %, target write-off from Gate 2 7.2, calculated margin after write-off (Gate 2 2.8 minus Gate 0 3.9), target margin from Gate 2 7.3, and out-of-stock store-days %. APSD status follows Launch GO: Green at 100% or above, Amber at 80% to below 100%, Red below 80%, and Pending for missing data or zero targets. Source fields and calculations are read-only and refresh from their source gates; APSD calculations update while typing. Gate 3 2.6 is recalculated from Gate 2 and Gate 0 sources on load and save, independently of Gate 3 write-off input. Negative profit is allowed. G3-F1 is retired from the upload slots; existing extract downloads remain available.
+Gate 3's **Борлуулалт ба ашиг** section asks *Зорилтоо биелүүлсэн үү?* Fields 2.1–2.8 contain actual 45-day APSD, target APSD from Gate 2 7.1, APSD difference/attainment/status, actual write-off %, target write-off from Gate 2 7.2, calculated margin after write-off (Gate 0 3.9 minus Gate 3 2.4), target margin from Gate 2 7.3, and out-of-stock store-days %. APSD status follows Launch GO: Green at 100% or above, Amber at 80% to below 100%, Red below 80%, and Pending for missing data or zero targets. Source fields and calculations are read-only and refresh from their source gates; APSD calculations update while typing. Gate 3 2.6 subtracts the actual 45-day write-off percentage from Gate 0 total margin including rebate, updating while typing and recalculating on load and save. Missing inputs remain blank. Negative profit is allowed. G3-F1 is retired from the upload slots; existing extract downloads remain available.
 
 Gate 3's **Чанар ба хэрэглэгч** section asks *Хэрэглэгчид сэтгэл ханамжтай байна уу?* Field 3.1 combines Day 7 and Day 14 results from Launch GO. Field 3.2 is the complaint count over the first 45 days and is required before submission or approval; zero is valid. If the count is positive, both 3.3 (multiple complaint types: taste, foreign body, spoiled, weight, packaging, other) and 3.4 (whether complaints are closed) become required. Field 3.5 contains the optional G3-F3 complaint-register upload and its history, and 3.6 captures main customer comments. Partial drafts remain saveable. The CSAT control and G3-F2 sample-register upload are retired, with historical values and downloads retained. Recognized legacy complaint types are copied to the new relational selection records; original notes remain available for reference.
 

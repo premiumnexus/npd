@@ -146,7 +146,7 @@ class Gate2Form(forms.Form):
         add('overall_cost_status','Өртгийн нэгдсэн үнэлгээ','2.12',forms.CharField(disabled=True,widget=COGSStatusWidget()))
         self.fields['overall_cost_status'].help_text+=' 2.6 ба 2.11-ийн аль муу нь. Улаан бол FFM → Merchandising Director шийднэ.'
         formulas={
-            'final_cogs_invoice_price':'Жорын COGS = орцын өртгийн нийлбэр + нэгжийн савлагаа',
+            'final_cogs_invoice_price':'Жорын COGS = орцын өртгийн нийлбэр + нэгжийн савлагаа + шошгын үнэ',
             'front_margin_percent':'(1 − Нийлүүлэгчийн нэхэмжлэхийн үнэ / НӨАТ-гүй үнэ) × 100',
             'margin_gap_points':'max(0, CU-ийн зорилтот ашгийн хувь − Бодит үнээрх CU ашгийн хувь)',
             'implied_vendor_margin_percent':'(1 − Эцсийн COGS / (Нийлүүлэгчийн нэхэмжлэхийн үнэ × (1 − Rebate (буцаан олголт) % / 100))) × 100',

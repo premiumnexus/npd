@@ -6,6 +6,14 @@ from .gate0_rows import RowsField
 CHECKPOINT_DAYS=(7,14,30)
 
 
+class LaunchDateForm(forms.Form):
+    market_launch_date=forms.DateField(label='Бодитоор нэвтрүүлсэн огноо',required=False,
+        widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
+
+    def __init__(self,*args,food,**kwargs):
+        super().__init__(*args,initial={'market_launch_date':food.market_launch_date},**kwargs)
+
+
 class LaunchActionRow(forms.Form):
     what=forms.CharField(label='Юу',widget=forms.Textarea(attrs={'rows':2}))
     who=forms.CharField(label='Хэн',max_length=200)

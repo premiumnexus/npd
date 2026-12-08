@@ -132,6 +132,7 @@ class Food(models.Model):
     batch_units = models.PositiveIntegerField(default=100,validators=[MinValueValidator(1)])
     yield_percent = models.DecimalField(max_digits=5,decimal_places=2,default=100,validators=[MinValueValidator(Decimal('0.01')),MaxValueValidator(100)])
     packaging = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
+    label_price = models.DecimalField('Шошгын үнэ (₮)',max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
     labor = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
     overhead = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
     selling_price = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
@@ -141,7 +142,7 @@ class Food(models.Model):
     @property
     def effective_units(self): return Decimal(self.batch_units)*self.yield_percent/100
     @property
-    def unit_cost(self): return self.ingredient_cost+self.packaging
+    def unit_cost(self): return self.ingredient_cost+self.packaging+self.label_price
     @property
     def margin(self): return (self.selling_price-self.unit_cost)/self.selling_price*100 if self.selling_price else 0
     @property
