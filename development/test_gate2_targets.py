@@ -60,7 +60,7 @@ class Gate2TargetsTests(TestCase):
         self.assertTrue(form.is_valid(),form.errors)
         self.food.review_status='draft';self.food.save();save_brief(self.food,data)
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
     def test_defaults_saved_targets_and_reason_survive_gate0_changes(self):
         save_gate0(self.food,{'target_units_store_day':'15','day45_writeoff_percent':'3','day45_margin_percent':'30'})

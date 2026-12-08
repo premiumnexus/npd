@@ -120,7 +120,7 @@ class Gate0EvidenceTests(TestCase):
         form=Gate0Form({'evidence':[{'attachment':foreign.pk}]},food=self.food)
         self.assertFalse(form.is_valid())
         self.assertIn('evidence',form.errors)
-        self.food.review_status='manager';self.food.save()
+        self.food.completed=True;self.food.save()
         response=self.client.post('/food/%s/'%self.food.pk,{
             'action':'gate0_save','evidence-TOTAL_FORMS':'1',
             'evidence-0-file':SimpleUploadedFile('blocked.pdf',b'blocked')})

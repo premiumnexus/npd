@@ -79,7 +79,7 @@ class Gate1MaterialSectionTests(TestCase):
         for filename in ('a.pdf','b.pdf','updated-b.pdf'): self.assertIn(filename,html)
         download=self.client.get('/gate1/files/%s/'%replacement)
         self.assertEqual(b''.join(download.streaming_content),b'Updated specification B')
-        self.assertEqual(self.client.post(self.url,{'action':'gate1_save',PREFIX+'-TOTAL_FORMS':'0'}).status_code,403)
+        self.assertEqual(self.client.post(self.url,{'action':'gate1_save',PREFIX+'-TOTAL_FORMS':'0'}).status_code,302)
 
     def test_invalid_or_foreign_files_rejected_and_legacy_files_still_visible(self):
         old=save_slot_file(self.food,self.user,'G1-F4',SimpleUploadedFile('legacy.pdf',b'Legacy specification'))

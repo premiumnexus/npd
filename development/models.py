@@ -198,7 +198,7 @@ class RecipeLine(models.Model):
     quantity = models.DecimalField(max_digits=12,decimal_places=3,validators=POSITIVE)
     unit_price = models.DecimalField(max_digits=14,decimal_places=2,validators=NONNEGATIVE)
     @property
-    def cost(self): return self.quantity*self.unit_price
+    def cost(self): return Decimal(self.quantity)*Decimal(self.unit_price)
     @property
     def gross_grams(self): return self.quantity*1000
     @property

@@ -81,7 +81,7 @@ class Gate2ReadinessTests(TestCase):
             self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate2',key)
         self.food.review_status='draft';self.food.save();save_brief(self.food,COMPLETE)
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
     def test_temperature_choices_persistence_and_historical_mapping(self):
         form=Gate2Form(food=self.food)

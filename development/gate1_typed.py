@@ -40,8 +40,8 @@ def cost_comparison(food,typed_cogs,packaging=None,label_price=None):
             return result if result.is_finite() else None
         except (ValueError,TypeError,InvalidOperation): return None
     typed=decimal(typed_cogs)
-    pack=decimal(packaging) if packaging is not None else (food.packaging if food else Decimal(0))
-    label=decimal(label_price) if label_price is not None else (food.label_price if food else Decimal(0))
+    pack=decimal(packaging if packaging is not None else food.packaging if food else 0)
+    label=decimal(label_price if label_price is not None else food.label_price if food else 0)
     pack=pack+label if pack is not None and label is not None else None
     cogs=(food.ingredient_cost+pack if pack is not None else None) if food and food.lines.exists() else (typed if typed is not None else (pack if pack else None))
     limit=decimal(initial_brief(food).get('cogs_limit')) if food else None

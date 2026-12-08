@@ -95,7 +95,7 @@ class Gate2MassTrialSectionTests(TestCase):
         for slot in ('G2-F3','G2-F6','G2-F7','G2-F8'): save_slot_file(self.food,self.user,slot,SimpleUploadedFile(slot+'.pdf',b'lab and safety'))
         self.client.post(url, {'action': 'submit'})
         self.food.refresh_from_db()
-        self.assertEqual(self.food.review_status, 'qa')
+        self.assertEqual(self.food.review_status, 'manager')
 
     def test_approval_rechecks_section(self):
         from .models import Gate2
@@ -139,7 +139,7 @@ class Gate2MassTrialSectionTests(TestCase):
         form=Gate2Form(COMPLETE,food=self.food,submission=True)
         self.assertTrue(form.is_valid(),form.errors)
         self.client.post(url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
 
 COMPLETE = {

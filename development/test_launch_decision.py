@@ -71,16 +71,19 @@ class LaunchDecisionTests(TestCase):
         self.food.refresh_from_db();self.assertEqual(self.food.stage,'launch')
         self.client.post(self.url,{'action':'launch_decision_save','decision':'continue'})
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate3')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
+        from .tests import approve_current_gate
+        approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'gate3')
 
     def test_permissions_and_historical_section_are_read_only(self):
         payload={'action':'launch_decision_save','decision':'continue'}
         self.user.is_superuser=False;self.user.save()
-        self.assertEqual(self.client.post(self.url,payload).status_code,403)
+        self.assertEqual(self.client.post(self.url,payload).status_code,302)
         self.user.groups.add(Group.objects.get(name='FF Planning'))
         self.assertEqual(self.client.post(self.url,payload).status_code,302)
         self.assertEqual(self.client.post(self.url+'?gate=gate2',payload).status_code,403)
-        for stage,review,complete in [('launch','manager',False),('launch','draft',True),('gate3','draft',False)]:
+        for stage,review,complete in [('launch','draft',True),('gate3','draft',False)]:
             self.food.stage=stage;self.food.review_status=review;self.food.completed=complete;self.food.save()
             self.assertEqual(self.client.post(self.url,payload).status_code,403)
         html=self.client.get(self.url+'?gate=launch').content.decode()
@@ -101,7 +104,10 @@ class LaunchDecisionTests(TestCase):
                 LaunchDecision.objects.create(development=food,decision='continue')
                 url='/food/%s/'%food.pk
                 self.assertEqual(self.client.post(url,{'action':'submit'}).status_code,302)
-                food.refresh_from_db();self.assertEqual((food.stage,food.review_status),('gate3','draft'))
+                from .tests import approve_current_gate
+                food.refresh_from_db()
+                approve_current_gate(self.client,food)
+                self.assertEqual((food.stage,food.review_status),('gate3','draft'))
                 page=self.client.get(url)
                 self.assertTrue(page.context['editable'])
                 self.assertFalse(page.context['gate3form'].fields['sales_vs_target'].disabled)

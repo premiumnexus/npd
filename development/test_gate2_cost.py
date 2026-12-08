@@ -86,12 +86,10 @@ class Gate2CostTests(TestCase):
         save_brief(self.food,form.cleaned_data)
         self.assertEqual(Gate2.objects.get(development=self.food).recipe_change_reason,'New ingredient')
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
-        self.client.post(self.url,{'action':'qa_accept'})
-        self.client.post(self.url,{'action':'approve'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'director')
-        self.client.post(self.url,{'action':'approve'})
-        self.food.refresh_from_db();self.assertEqual(self.food.stage,'launch')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
+        from .tests import approve_current_gate
+        approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'launch')
 
     def test_quote_history_and_retired_excel_upload(self):
         first=self.quote();self.quote()

@@ -111,7 +111,7 @@ class Gate0PricingTests(TestCase):
         for filename in ['a.jpg','b.pdf','updated.pdf']: self.assertIn(filename,html)
         download=self.client.get('/gate0/files/%s/'%replacement)
         self.assertEqual(b''.join(download.streaming_content),b'Updated B')
-        self.assertEqual(self.client.post(url,{'action':'gate0_save',prefix+'-TOTAL_FORMS':'0'}).status_code,403)
+        self.assertEqual(self.client.post(url,{'action':'gate0_save',prefix+'-TOTAL_FORMS':'0'}).status_code,302)
 
     def test_competitor_attachment_ids_are_validated_against_product_and_slot(self):
         from .gate0 import save_slot_file

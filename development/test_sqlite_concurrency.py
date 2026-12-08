@@ -74,7 +74,12 @@ class SQLiteConcurrencyTests(TransactionTestCase):
         connection.connection.set_trace_callback(statements.append)
         try:
             self.assertEqual(self.client.get('/food/%s/'%food.pk).status_code,200)
-            self.assertFalse(any(sql.startswith('BEGIN') for sql in statements))
+            # Session expiry refresh may write; the product SELECT stays outside that transaction.
+            product_read=next(i for i,sql in enumerate(statements) if sql.startswith('SELECT') and 'FROM "development_food"' in sql)
+            self.assertFalse(any(sql.startswith('BEGIN') for sql in statements[:product_read]))
+            for i,sql in enumerate(statements):
+                if sql.startswith('BEGIN'):
+                    self.assertTrue(statements[i+1].startswith('UPDATE "django_session"'))
             statements.clear()
             self.assertEqual(self.client.post('/food/%s/'%food.pk,{'action':'comment','comment':'Saved once'}).status_code,302)
         finally:

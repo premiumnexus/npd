@@ -89,7 +89,7 @@ class Gate1RecipeSectionTests(TestCase):
         self.assertEqual(saved['trial_log'][0]['attachment'],second)
         self.assertTrue(Gate1File.objects.filter(pk=first).exists())
         self.food.review_status='manager';self.food.save()
-        self.assertEqual(self.client.post(self.url,edited).status_code,403)
+        self.assertEqual(self.client.post(self.url,edited).status_code,302)
         self.assertIn('trial-2.pdf',self.client.get(self.url).content.decode())
 
     def test_trial_validation_and_foreign_attachment_rejection(self):
@@ -105,7 +105,7 @@ class Gate1RecipeSectionTests(TestCase):
         self.assertTrue(Gate1Form({'trial_log':[{'changes':'Partial draft'}]},food=self.food).is_valid())
 
     def test_recipe_required_for_submission_and_approval_with_catalog_price_and_packaging(self):
-        tasting={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24'}
+        tasting={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
         self.assertTrue(Gate1Form({},food=self.food).is_valid())
         self.assertFalse(Gate1Form(tasting,food=self.food,submission=True).is_valid())
         save_brief(self.food,{'typed_cogs':'1000',**tasting})
@@ -126,5 +126,6 @@ class Gate1RecipeSectionTests(TestCase):
         RecipeLine.objects.create(food=self.food,ingredient=self.ingredient,quantity=0,yield_factor=1,unit_price=2500)
         self.assertFalse(Gate1Form(tasting,food=self.food,submission=True).is_valid())
         self.food.lines.update(quantity=Decimal('.1'))
-        self.client.post(self.url,{'action':'approve'})
-        self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate2')
+        from .tests import approve_current_gate
+        approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'gate2')

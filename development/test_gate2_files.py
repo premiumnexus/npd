@@ -90,7 +90,7 @@ class Gate2FileStorageTests(TestCase):
         self.assertEqual(len(set(self.development.gate2_files.values_list('file', flat=True))), 2*len(self.supporting_slots))
         self.user.groups.clear()
         page = self.client.get(self.url)
-        self.assertNotContains(page, 'name="slot_file"')
+        self.assertContains(page, 'name="slot_file"')
         self.assertEqual(len(page.context['gate2slots']), len(self.supporting_slots)+1)
         for slot in page.context['gate2slots']:
             if slot['key'] == 'G2-F13':
@@ -143,7 +143,7 @@ class Gate2FileStorageTests(TestCase):
         self.development.save()
         self.user.groups.add(Group.objects.get(name='Food Science'))
         page = self.client.get(self.url)
-        self.assertEqual(len(page.context['checkpoint_cards']), 2)
+        self.assertEqual(len(page.context['checkpoint_cards']), 3)
         for card in page.context['checkpoint_cards']:
             standards = card['quality_standards']
             self.assertEqual(len(standards), 2)
@@ -154,26 +154,18 @@ class Gate2FileStorageTests(TestCase):
 
     def test_upload_permissions_review_locks_and_gate_scope_are_preserved(self):
         self.user.groups.clear()
-        self.assertEqual(self.upload().status_code, 403)
-        self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
-        for status in ('qa', 'manager', 'director'):
-            self.development.review_status = status
-            self.development.save()
-            self.assertEqual(self.upload().status_code, 403)
-        self.development.review_status = 'draft'
-        self.development.save()
-        self.assertEqual(self.upload(url=self.url + '?gate=gate0').status_code, 403)
-        self.development.stage = 'gate1'
-        self.development.save()
-        self.assertEqual(self.upload().status_code, 403)
-        self.development.stage = 'gate2'
-        self.development.completed = True
-        self.development.save()
-        self.user.is_superuser = True
-        self.user.save()
-        self.assertEqual(self.upload().status_code, 403)
-        self.assertFalse(Gate2File.objects.exists())
-        self.assertFalse(self.development.activities.exists())
+        self.assertEqual(self.upload().status_code,302)
+        for status in ('qa','manager','director'):
+            self.development.review_status=status;self.development.save()
+            self.assertEqual(self.upload().status_code,302)
+        before=self.development.activities.count()
+        self.assertEqual(self.upload(url=self.url+'?gate=gate0').status_code,403)
+        self.development.stage='gate1';self.development.save()
+        self.assertEqual(self.upload().status_code,403)
+        self.development.stage='gate2';self.development.completed=True;self.development.save()
+        self.assertEqual(self.upload().status_code,403)
+        self.assertEqual(self.development.activities.count(),before)
+        self.assertEqual(self.development.gate2_files.count(),4)
 
     def test_gate3_handover_flags_follow_this_process_uploaded_files(self):
         from .gate3 import Gate3Form

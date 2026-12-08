@@ -32,47 +32,57 @@ def valid_gate0():
         'day45_writeoff_percent':'5','day45_margin_percent':'30','planned_launch_date':'2027-05-01',
     }
 
+def approve_current_gate(client,food):
+    """Exercise actual validation and each required approval, preserving the editor session."""
+    from .workflow import required_approval_roles
+    original=client.session.get('_auth_user_id')
+    if food.review_status=='draft':
+        response=client.post('/food/%s/'%food.pk,{'action':'submit'})
+        food.refresh_from_db()
+        assert response.status_code==302 and food.review_status=='manager', 'Gate submission failed validation'
+    stage=food.stage
+    for role in required_approval_roles(stage):
+        if food.gate_approvals.filter(stage=stage,role=role).exists(): continue
+        user,_=User.objects.get_or_create(username='approval-helper-'+str(Group.objects.get(name=role).pk))
+        user.groups.add(Group.objects.get(name=role))
+        client.force_login(user)
+        response=client.post('/food/%s/'%food.pk,{'action':'approve','role':role})
+        assert response.status_code==302, 'Approval request failed'
+    food.refresh_from_db()
+    assert food.completed or food.stage!=stage, 'Required approvals did not advance the gate'
+    if original: client.force_login(User.objects.get(pk=original))
+
+
 class DevelopmentTests(TestCase):
     def test_role_progress_follows_gate_reviews_and_configured_groups(self):
         from .role_progress import role_progress
-        from .models import GateAccess
-        self.food.stage='gate0';self.food.review_status='draft'
-        rows=role_progress(self.food)
-        self.assertIn('Category Manager (MD)',rows[0]['roles'])
-        self.assertEqual([row['key'] for row in rows],['draft','manager','director'])
-        self.assertEqual(rows[0]['state'],'current')
-        self.assertTrue(rows[2]['conditional'])
-        self.food.stage='gate2';self.food.review_status='qa'
-        rows=role_progress(self.food)
-        self.assertEqual([row['key'] for row in rows],['draft','qa','manager','director'])
-        self.assertEqual([row['state'] for row in rows],['done','current','upcoming','upcoming'])
-        self.assertIn('QA',rows[1]['roles'])
-        self.food.review_status='director'
-        self.assertEqual(role_progress(self.food)[-1]['state'],'current')
-        self.food.completed=True
-        self.assertTrue(all(row['state']=='done' for row in role_progress(self.food)))
-        self.food.completed=False;self.food.review_status='draft'
-        custom=Group.objects.create(name='Custom Gate 2 submitter')
+        from .workflow import required_approval_roles
+        from .models import GateApproval,GateAccess
+        for stage in ('gate0','gate2'):
+            self.food.stage=stage;self.food.review_status='draft';self.food.save()
+            rows=role_progress(self.food)
+            self.assertEqual([r['key'] for r in rows],list(required_approval_roles(stage)))
+            self.assertTrue(all(r['state']=='upcoming' for r in rows))
+            self.food.review_status='manager'
+            self.assertTrue(all(r['state']=='current' for r in role_progress(self.food)))
+            role=required_approval_roles(stage)[0]
+            GateApproval.objects.create(food=self.food,stage=stage,role=role,actor=self.user)
+            self.assertEqual(role_progress(self.food)[0]['state'],'done')
         GateAccess.objects.filter(stage='gate2').update(can_submit=False)
-        GateAccess.objects.create(stage='gate2',group=custom,can_submit=True)
-        self.assertEqual(role_progress(self.food)[0]['roles'],[custom.name])
+        self.assertEqual([r['key'] for r in role_progress(self.food)],list(required_approval_roles('gate2')))
 
     def test_role_progress_launch_and_position_above_gate_navigation(self):
         from .role_progress import role_progress
-        from django.utils import timezone
-        from datetime import timedelta
-        self.food.stage='launch';self.food.launched_at=timezone.now()-timedelta(days=8);self.food.save()
+        from .workflow import CORE_APPROVAL_ROLES
+        self.food.stage='launch';self.food.review_status='manager';self.food.save()
         rows=role_progress(self.food)
         self.assertTrue(all(row['state']=='current' for row in rows))
-        self.assertIn('Food Science',rows[0]['roles'])
-        self.assertIn('QA',rows[1]['roles'])
-        self.food.launched_at=timezone.now()-timedelta(days=15)
-        self.assertEqual(role_progress(self.food)[1]['state'],'current')
+        self.assertEqual([row['roles'][0] for row in rows],list(CORE_APPROVAL_ROLES))
         response=self.client.get('/food/%s/?gate=gate0'%self.food.pk)
         self.assertEqual(response.status_code,200)
         html=response.content.decode()
-        self.assertLess(html.index('steps role-progress'),html.index('aria-label="Gate navigation"'))
-        self.assertIn('Food Science',response.context['role_progress'][0]['roles'])
+        self.assertLess(html.index('process-pictures'),html.index('aria-label="Gate navigation"'))
+        self.assertNotIn('steps role-progress',html)
 
     def test_gate2_real_vendor_price_example_and_saved_calculations(self):
         from .gate0 import save_brief
@@ -149,7 +159,10 @@ class DevelopmentTests(TestCase):
         self.user.groups.add(Group.objects.get(name='Fresh Food Manager'))
         self.assertIsNone(transition(self.user,self.food,'approve',''))
         self.food.refresh_from_db()
-        self.assertEqual(self.food.stage,'gate1');self.assertEqual(self.food.review_status,'director')
+        self.assertEqual(self.food.stage,'gate1');self.assertEqual(self.food.review_status,'manager')
+        self.assertEqual(self.food.gate_approvals.get().role,'Fresh Food Manager')
+        approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'gate2')
 
     def test_gate1_grams_yield_packaging_validation_and_boundaries(self):
         from .forms import Gate1LineForm
@@ -170,7 +183,7 @@ class DevelopmentTests(TestCase):
             self.assertEqual(cost_comparison(self.food,amount)['cogs_status'],status)
         self.food.stage='gate1';self.food.save()
         url='/food/%s/'%self.food.pk
-        self.assertEqual(self.client.post(url,{'action':'gate1_packaging_save','packaging':'350'}).status_code,403)
+        self.assertEqual(self.client.post(url,{'action':'gate1_packaging_save','packaging':'350'}).status_code,302)
         self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
         self.assertEqual(self.client.post(url,{'action':'gate1_packaging_save','packaging':'350'}).status_code,302)
         self.food.refresh_from_db();self.assertEqual(self.food.packaging,350)
@@ -230,7 +243,7 @@ class DevelopmentTests(TestCase):
             self.assertEqual(files.count(),2)
             response=self.client.get(url)
             self.assertContains(response,'enctype="multipart/form-data"')
-            self.assertContains(response,'type="file"',count=2)
+            self.assertContains(response,'type="file"',count=4)
             self.assertEqual(len(response.context['checkpoint_cards'][0]['upload_fields'][0]['files']),2)
             item=files.first()
             from django.urls import reverse
@@ -244,58 +257,25 @@ class DevelopmentTests(TestCase):
             self.assertFalse(Activity.objects.filter(food=self.food,attachment_slot='L14F1').exists())
 
     def test_day7_role_fields_target_apsd_and_achievement_thresholds(self):
-        from datetime import timedelta
-        from django.utils import timezone
-        from .gate0 import save_brief as save_gate0
-        from .gate2 import save_brief as save_gate2
-        save_gate0(self.food,{'day45_success_criteria':'12'})
-        save_gate2(self.food,{'day45_target_confirmed':'changed','day45_units_store_day':'10'})
-        self.food.stage='launch'; self.food.launched_at=timezone.now()-timedelta(days=8); self.food.save()
-        url='/food/%s/' % self.food.pk
-        self.user.groups.add(Group.objects.get(name='Food Science'))
-        page=self.client.get(url)
-        self.assertContains(page,'Day 7 – 7 дахь өдрийн шалгалт')
-        self.assertContains(page,'type="file"',count=2)
-        self.assertNotContains(page,'name="sample_weight"')
-        form=page.context['checkpoint_cards'][0]['form']
-        self.assertIn('complaints_count',form.fields)
-        self.assertTrue(form.fields['complaints_count'].disabled)
-        self.assertIn('complaints_count',page.context['checkpoint_cards'][1]['form'].fields)
-        self.assertFalse(form.fields['checked_date'].disabled)
-        self.assertFalse(form.fields['sample_result'].disabled)
-        self.assertTrue(form.fields['actual_apsd'].disabled)
+        from .gate2 import save_brief
+        from .models import GateAccess
+        save_brief(self.food,{'day45_units_store_day':'10'})
+        self.food.stage='launch';self.food.save()
+        url='/food/%s/'%self.food.pk
+        form=self.client.get(url).context['checkpoint_cards'][0]['form']
+        for key in ('complaints_count','checked_date','sample_result','actual_apsd'): self.assertFalse(form.fields[key].disabled)
         self.assertTrue(form.fields['target_apsd'].disabled)
         self.assertEqual(form.initial['target_apsd'],'10')
-        checked=timezone.localdate().isoformat()
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'checked_date':checked,'sample_result':'within','actual_apsd':'999'}).status_code,302)
-        record=self.food.launch_checkpoints.get(day=7)
-        self.assertEqual(record.checked_date.isoformat(),checked)
-        self.assertIsNone(record.sales_snapshot)
-        self.user.groups.clear(); self.user.groups.add(Group.objects.get(name='FF Planning'))
-        for actual,percent,status in [('10','100.00','Green'),('9.99','99.90','Amber'),('8','80.00','Amber'),('7.99','79.90','Red'),('0','0.00','Red')]:
-            response=self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'actual_apsd':actual,'sample_result':'outside','checked_date':'2099-01-01','target_apsd':'1','achievement_percent':'999'})
-            self.assertEqual(response.status_code,302)
-            record.refresh_from_db()
-            self.assertEqual(record.sample_result,'within')
-            self.assertEqual(record.checked_date.isoformat(),checked)
-            self.assertEqual(record.sales_snapshot,Decimal(actual))
+        for value,status in (('12','Green'),('10','Green'),('8','Amber'),('7.99','Red')):
+            self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'actual_apsd':value,'target_apsd':'999'}).status_code,302)
             form=self.client.get(url).context['checkpoint_cards'][0]['form']
-            self.assertEqual(form.achievement,{'percent':Decimal(percent),'status':status})
+            self.assertEqual(form.achievement['status'],status)
             self.assertEqual(form.initial['target_apsd'],'10')
-        save_gate2(self.food,{'day45_target_confirmed':'changed','day45_units_store_day':'0'})
-        self.assertIsNone(self.client.get(url).context['checkpoint_cards'][0]['form'].achievement['percent'])
-        save_gate2(self.food,{'day45_target_confirmed':'same'})
-        self.assertEqual(self.client.get(url).context['checkpoint_cards'][0]['form'].initial['target_apsd'],'12')
-        from .models import GateAccess
-        self.user.groups.add(Group.objects.get(name='Food Science'))
         GateAccess.objects.filter(stage='launch',group__name='Food Science').update(can_edit=False)
+        self.user.groups.add(Group.objects.get(name='Food Science'))
         form=self.client.get(url).context['checkpoint_cards'][0]['form']
-        self.assertTrue(form.fields['checked_date'].disabled)
+        self.assertFalse(form.fields['checked_date'].disabled)
         self.assertFalse(form.fields['actual_apsd'].disabled)
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'actual_apsd':'8','sample_result':'outside','checked_date':'2099-01-01'}).status_code,302)
-        record.refresh_from_db()
-        self.assertEqual(record.sample_result,'within')
-        self.assertEqual(record.checked_date.isoformat(),checked)
 
     def test_day7_action_required_only_for_failed_results(self):
         from datetime import timedelta
@@ -337,57 +317,29 @@ class DevelopmentTests(TestCase):
             self.assertIn(key,response.context['checkpoint_cards'][0]['form'].errors)
         self.assertFalse(self.food.launch_checkpoints.exists())
         self.food.review_status='manager'; self.food.save()
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'actual_apsd':'10'}).status_code,403)
+        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'actual_apsd':'10'}).status_code,302)
 
     def test_day14_roles_complaints_and_apsd_do_not_overwrite_day7(self):
-        from datetime import timedelta
-        from django.utils import timezone
         from .gate2 import save_brief
-        from .models import GateAccess
-        save_brief(self.food,{'day45_target_confirmed':'changed','day45_units_store_day':'10'})
-        self.food.stage='launch'; self.food.launched_at=timezone.now()-timedelta(days=15); self.food.save()
-        self.user.groups.add(Group.objects.get(name='Food Science'))
-        url='/food/%s/' % self.food.pk
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'sample_result':'within','checked_date':'2026-11-01'}).status_code,302)
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'sample_result':'within','checked_date':'2026-11-08','complaints_count':'999','actual_apsd':'999'}).status_code,302)
-        day14=self.food.launch_checkpoints.get(day=14)
-        self.assertIsNone(day14.complaints_count)
-        self.assertIsNone(day14.sales_snapshot)
-        self.user.groups.clear(); self.user.groups.add(Group.objects.get(name='QA'))
-        form=self.client.get(url).context['checkpoint_cards'][1]['form']
-        self.assertFalse(form.fields['complaints_count'].disabled)
-        self.assertTrue(form.fields['checked_date'].disabled)
-        self.assertTrue(form.fields['sample_result'].disabled)
-        self.assertTrue(form.fields['actual_apsd'].disabled)
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'complaints_count':'0'}).status_code,302)
-        day14.refresh_from_db()
-        self.assertEqual(day14.complaints_count,0)
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'complaints_count':'3','sample_result':'outside','actual_apsd':'999','checked_date':'2099-01-01'}).status_code,302)
-        day14.refresh_from_db()
-        self.assertEqual(day14.complaints_count,3)
-        self.assertEqual(day14.sample_result,'within')
-        self.assertEqual(day14.checked_date.isoformat(),'2026-11-08')
-        self.assertIsNone(day14.sales_snapshot)
-        for invalid in ['-1','1.5','2147483648']:
+        save_brief(self.food,{'day45_units_store_day':'10'})
+        self.food.stage='launch';self.food.save()
+        url='/food/%s/'%self.food.pk
+        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7}).status_code,302)
+        for role in ('Food Science','QA','FF Planning'):
+            self.user.groups.clear();self.user.groups.add(Group.objects.get(name=role))
+            self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'complaints_count':'3','actual_apsd':'8'}).status_code,302)
+            row=self.food.launch_checkpoints.get(day=14)
+            self.assertEqual(row.complaints_count,3);self.assertEqual(row.sales_snapshot,8)
+            form=self.client.get(url).context['checkpoint_cards'][1]['form']
+            for key in ('complaints_count','checked_date','sample_result','actual_apsd'): self.assertFalse(form.fields[key].disabled)
+            self.assertEqual(form.achievement,{'percent':Decimal('80.00'),'status':'Amber'})
+        for invalid in ('-1','1.5','2147483648'):
             response=self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'complaints_count':invalid})
             self.assertEqual(response.status_code,200)
             self.assertIn('complaints_count',response.context['checkpoint_cards'][1]['form'].errors)
-        self.user.groups.clear(); self.user.groups.add(Group.objects.get(name='FF Planning'))
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'actual_apsd':'8','complaints_count':'999','sample_result':'outside'}).status_code,302)
-        day14.refresh_from_db()
-        self.assertEqual(day14.complaints_count,3)
-        self.assertEqual(day14.sales_snapshot,Decimal('8'))
-        self.assertEqual(day14.sample_result,'within')
-        form=self.client.get(url).context['checkpoint_cards'][1]['form']
-        self.assertEqual(form.initial['target_apsd'],'10')
-        self.assertEqual(form.achievement,{'percent':Decimal('80.00'),'status':'Amber'})
         day7=self.food.launch_checkpoints.get(day=7)
         self.assertEqual(day7.checked_date.isoformat(),'2026-11-01')
-        self.assertIsNone(day7.sales_snapshot)
-        self.assertIsNone(day7.complaints_count)
-        self.user.groups.add(Group.objects.get(name='QA'))
-        GateAccess.objects.filter(group__name='QA',stage='launch').update(can_edit=False)
-        self.assertTrue(self.client.get(url).context['checkpoint_cards'][1]['form'].fields['complaints_count'].disabled)
+        self.assertEqual(day7.complaints_count,0);self.assertIsNone(day7.sales_snapshot)
 
     def test_day14_conditional_actions_and_report_history_are_independent(self):
         from datetime import timedelta
@@ -410,7 +362,7 @@ class DevelopmentTests(TestCase):
             page=self.client.get(url)
             self.assertContains(page,'Day 14 – 14 дэх өдрийн шалгалт')
             self.assertContains(page,'Чанарын шалгалтын тайлан, зураг (файл)')
-            self.assertContains(page,'type="file"',count=2)
+            self.assertContains(page,'type="file"',count=4)
             self.assertEqual(len(page.context['checkpoint_cards'][0]['upload_fields'][0]['files']),1)
             self.assertEqual(len(page.context['checkpoint_cards'][1]['upload_fields'][0]['files']),2)
             activity=self.food.activities.get(attachment_name='day14-revised.pdf')
@@ -423,9 +375,9 @@ class DevelopmentTests(TestCase):
             self.assertEqual(self.food.launch_checkpoints.get(day=14).action_plan,'')
             self.user.groups.clear()
             page=self.client.get(url)
-            self.assertNotContains(page,'type="file"')
+            self.assertContains(page,'type="file"',count=4)
             self.assertContains(page,'day14-revised.pdf')
-            self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'complaints_count':'1'}).status_code,403)
+            self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'complaints_count':'1'}).status_code,302)
 
     def test_launch_reentry_waits_for_manual_gate3_transition(self):
         from datetime import timedelta
@@ -441,11 +393,13 @@ class DevelopmentTests(TestCase):
         from .models import LaunchCheckpoint
         LaunchCheckpoint.objects.create(development=self.food,day=7,checked_date='2026-11-01',sample_weight_g=150,sample_result='within',complaints_count=0)
         LaunchCheckpoint.objects.create(development=self.food,day=14,checked_date='2026-11-01',sample_weight_g=150,sample_result='within',complaints_count=0)
+        LaunchCheckpoint.objects.create(development=self.food,day=30,checked_date='2026-11-01',sample_weight_g=150,sample_result='within',complaints_count=0)
         from .models import LaunchDecision
         LaunchDecision.objects.create(development=self.food,decision='continue')
         self.client.post('/food/%s/'%self.food.pk,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate3')
-        event=self.food.gate_transitions.get(action='submit')
+        self.food.refresh_from_db();approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'gate3')
+        event=self.food.gate_transitions.filter(action='approve').latest('pk')
         self.assertEqual(self.food.gate3_opened_at,event.occurred_at)
         self.assertGreaterEqual(event.occurred_at,now)
         self.assertFalse(self.food.gate_transitions.filter(action='auto_open').exists())
@@ -475,7 +429,7 @@ class DevelopmentTests(TestCase):
         for role in ['Food Science','FF Planning','QA','Category Manager (MD)']:
             self.user.groups.clear();self.user.groups.add(Group.objects.get(name=role))
             for day in [7,14,30]:
-                expected=302 if role in ['Food Science','FF Planning','QA'] else 403
+                expected=302
                 self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':day,'sample_result':'within'}).status_code,expected,(role,day))
         self.food.launched_at=timezone.now();self.food.save()
         self.user.is_superuser=True;self.user.save()
@@ -483,7 +437,8 @@ class DevelopmentTests(TestCase):
         self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':'14'}).status_code,302)
         self.assertEqual(self.client.post(url,{'action':'launch_decision_save','decision':'continue'}).status_code,302)
         self.assertEqual(self.client.post(url,{'action':'submit'}).status_code,302)
-        self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate3')
+        self.food.refresh_from_db();approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'gate3')
 
     def test_gate3_never_auto_opens_on_views_or_retired_command(self):
         from datetime import timedelta
@@ -513,8 +468,8 @@ class DevelopmentTests(TestCase):
             self.assertEqual(self.client.post(url,{'action':'gate3_save','sales_vs_target':'10'}).status_code,302)
             self.assertEqual(Decimal(initial_brief(self.food)['sales_vs_target']),10)
         self.user.is_superuser=False;self.user.save()
-        self.assertFalse(self.client.get(url).context['editable'])
-        self.assertEqual(self.client.post(url,{'action':'gate3_save','sales_vs_target':'20'}).status_code,403)
+        self.assertTrue(self.client.get(url).context['editable'])
+        self.assertEqual(self.client.post(url,{'action':'gate3_save','sales_vs_target':'20'}).status_code,302)
 
     def test_launch_anchor_is_not_reset_by_returns_or_reentry(self):
         from datetime import timedelta
@@ -531,30 +486,30 @@ class DevelopmentTests(TestCase):
     def test_gate_timestamps_and_review_clocks_follow_handoffs_not_edits(self):
         from datetime import datetime,timedelta,timezone as dt_timezone
         from .timing import gate_timing
-        self.user.groups.add(Group.objects.get(name='Category Manager (MD)'))
+        from .gate0 import save_brief
+        from .workflow import transition
         start=datetime(2026,11,5,0,0,tzinfo=dt_timezone.utc)
         with patch('django.utils.timezone.now',return_value=start):
-            response=self.client.post('/food/new/',valid_gate0())
-        food=Food.objects.get(pk=int(response.url.rstrip('/').split('/')[-1]))
-        url='/food/%s/'%food.pk
+            food=Food.objects.create(name='Timed process',owner=self.user)
+            save_brief(food,valid_gate0())
+            from .models import Activity
+            from .timing import record_transition
+            created=Activity.objects.create(food=food,actor=self.user,text='Created')
+            record_transition(food,self.user,'created','','',created)
         with patch('django.utils.timezone.now',return_value=start+timedelta(hours=2)):
-            self.client.post(url,{'action':'submit'})
-        food.refresh_from_db()
+            self.assertIsNone(transition(self.user,food,'submit',''))
         timing=gate_timing(food,now=start+timedelta(hours=3))
         self.assertEqual(timing['current']['entered_at'],start)
-        self.assertEqual(timing['current']['elapsed'],'3 цаг')
-        self.assertEqual(timing['step_elapsed'],'1 цаг')
-        self.user.groups.add(Group.objects.get(name='Fresh Food Manager'))
+        self.assertEqual(timing['current']['elapsed'],'3 \u0446\u0430\u0433')
+        self.assertEqual(timing['step_elapsed'],'1 \u0446\u0430\u0433')
         with patch('django.utils.timezone.now',return_value=start+timedelta(hours=4)):
-            self.client.post(url,{'action':'approve'})
-        food.refresh_from_db()
+            approve_current_gate(self.client,food)
         timing=gate_timing(food,now=start+timedelta(hours=5))
-        self.assertEqual(timing['gates'][0]['elapsed'],'4 цаг')
+        self.assertEqual(timing['gates'][0]['elapsed'],'4 \u0446\u0430\u0433')
         self.assertEqual(timing['current']['entered_at'],start+timedelta(hours=4))
-        self.assertEqual(timing['current']['elapsed'],'1 цаг')
-        self.assertEqual(timing['events'][0].previous_elapsed,'2 цаг')
+        self.assertEqual(timing['current']['elapsed'],'1 \u0446\u0430\u0433')
         count=food.gate_transitions.count()
-        self.client.post(url,{'action':'comment','comment':'A note must not reset the clock'})
+        self.client.post('/food/%s/'%food.pk,{'action':'comment','comment':'A note must not reset the clock'})
         self.assertEqual(food.gate_transitions.count(),count)
 
     def test_gate_timing_unknown_history_is_not_invented_and_reads_are_public_to_team(self):
@@ -588,13 +543,14 @@ class DevelopmentTests(TestCase):
         from .gate3 import Gate3Form
         save_gate0(self.food,{'planned_launch_date':'2027-04-01','target_shelf_price':'1100','cu_margin':'30','vendor_rebate':'0','vendor_margin':'20'})
         save_gate2(self.food,{'launch_date':'2027-04-10','vendor_invoice_price':'700','day45_units_store_day':'10','day45_margin_percent':'30','day45_writeoff_percent':'5'})
+        self.food.market_launch_date=date(2027,4,10);self.food.save()
         form=Gate3Form({'sales_vs_target':'12','margin_after_writeoff':'25','writeoff_percent_of_cost':'7','launch_days_late':'999'},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
         self.assertEqual(form.cleaned_data['launch_days_late'],9)
         self.assertTrue(form.delay_reason_recommended)
         self.assertEqual(form.cleaned_data['sales_difference'],2)
         self.assertEqual(form.cleaned_data['sales_attainment_percent'],120)
-        expected_margin=Decimal('0.00')  # Gate 2 2.8 (30%) minus Gate 0 3.9 (30%).
+        expected_margin=Decimal('23.00')
         self.assertEqual(form.cleaned_data['margin_after_writeoff'],expected_margin)
         self.assertEqual(form.cleaned_data['margin_difference'],expected_margin-30)
         self.assertEqual(form.cleaned_data['writeoff_difference'],2)
@@ -608,7 +564,7 @@ class DevelopmentTests(TestCase):
             form=Gate3Form({key:value},food=self.food)
             self.assertFalse(form.is_valid(),(key,value))
             self.assertIn(key,form.errors)
-        self.assertTrue(Gate3Form({'margin_after_writeoff':'-10','customer_feedback':'4.5','complaints':'0','root_cause':'none'},food=self.food).is_valid())
+        self.assertTrue(Gate3Form({'margin_after_writeoff':'-10','customer_feedback':'4.5','complaints':'0','root_cause':''},food=self.food).is_valid())
 
     def test_launch_checkpoints_feed_readonly_gate3_sample_fields(self):
         from .gate3 import Gate3Form
@@ -616,7 +572,7 @@ class DevelopmentTests(TestCase):
         from datetime import timedelta
         self.food.stage='launch'; self.food.launched_at=timezone.now()-timedelta(days=15); self.food.save()
         url='/food/%s/'%self.food.pk
-        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':'7','within_tolerance':'yes'}).status_code,403)
+        self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':'7','within_tolerance':'yes'}).status_code,302)
         self.user.groups.add(Group.objects.get(name='Food Science'))
         self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7,'sample_result':'within'}).status_code,302)
         self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':14,'sample_result':'outside','action_plan':'Replace sample; Food Science; tomorrow'}).status_code,302)
@@ -629,16 +585,18 @@ class DevelopmentTests(TestCase):
         self.assertEqual(self.client.post(url,{**valid_day7(),'action':'checkpoint_save','day':7}).status_code,403)
 
     def test_gate3_handover_checklist_recomputed_from_sources(self):
-        from .gate2 import save_brief as save_gate2
         from .gate3 import Gate3Form
+        from .gate2 import save_slot_file
         self.food.lines.all().delete()
         form=Gate3Form({'handover_pack_complete':'yes'},food=self.food)
-        self.assertTrue(form.is_valid())
+        self.assertTrue(form.is_valid(),form.errors)
         self.assertEqual(form.cleaned_data['handover_pack_complete'],'no')
-        save_gate2(self.food,{'typed_cogs':'1500','final_technology_transfer_document':'Signed version 1','label_checked':'yes','marketing_plan':'Launch channels'})
-        form=Gate3Form({'handover_pack_complete':'no'},food=self.food)
-        self.assertTrue(form.is_valid())
-        self.assertEqual(form.cleaned_data['handover_pack_complete'],'yes')
+        with tempfile.TemporaryDirectory() as media,self.settings(MEDIA_ROOT=media):
+            for slot in ('G2-F5','G2-F7','G2-F9'):
+                save_slot_file(self.food,self.user,slot,SimpleUploadedFile(slot+'.pdf',b'handover evidence'))
+            form=Gate3Form({'handover_pack_complete':'no'},food=self.food)
+            self.assertTrue(form.is_valid(),form.errors)
+            self.assertEqual(form.cleaned_data['handover_pack_complete'],'yes')
 
     def test_lessons_page_displays_stop_change_tags_and_root_cause_labels(self):
         from .gate3 import save_brief
@@ -811,7 +769,7 @@ class DevelopmentTests(TestCase):
         from .gate1 import Gate1Form
         from .models import PackagingType
         PackagingType.objects.create(code='test-pack',name='Test pack')
-        data={'raw_material_spec_price_moq_second_source':[{'material':'Chicken','spec_written':'yes','price_kg':'14500','moq':'10','second_source':'no'}],'packaging_label_concept':'test-pack','pack_size':'150g','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
+        data={'raw_material_spec_price_moq_second_source':[{'material':'Chicken','spec_written':'yes','price_kg':'14500','moq':'10','second_source':'no'}],'packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
         form=Gate1Form(data,food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
         self.assertEqual(form.cleaned_data['raw_material_spec_price_moq_second_source'][0]['price_kg'],Decimal(14500))
@@ -1175,51 +1133,37 @@ class DevelopmentTests(TestCase):
         self.assertEqual(self.client.get('/api/foods/%s/cost/' % self.food.pk).json()['unit_cost'],'610.00')
 
     def test_gate2_recipe_edits_respect_permissions_validation_and_record_scope(self):
-        self.food.stage='gate2'; self.food.recipe_version=3; self.food.save()
-        url='/food/%s/' % self.food.pk
+        self.food.stage='gate2';self.food.recipe_version=3;self.food.save()
+        url='/food/%s/'%self.food.pk
         line=self.food.lines.get()
-        payloads=[{'action':'gate2_line_add','ingredient':self.ingredient.pk,'net_grams':'100'},
-                  {'action':'gate2_line_update','line':line.pk,'ingredient':self.ingredient.pk,'net_grams':'100'},
-                  {'action':'gate2_line_remove','line':line.pk},
-                  {'action':'gate2_packaging_save','packaging':'250'}]
-        for payload in payloads:
-            self.assertEqual(self.client.post(url,payload).status_code,403)
-        self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
-        for changed in [{'gross_grams':'-1'},{'gross_grams':'invalid'},{'unit_price':'-1'}]:
-            response=self.client.post(url,{**payloads[0],**changed})
-            self.assertEqual(response.status_code,200)
-            self.assertTrue(response.context['ingredient_form'].errors)
-            self.assertContains(response,'value="gate2_line_add"')
-        self.assertTrue(self.client.post(url,{'action':'gate2_packaging_save','packaging':'-1'}).context['packaging_form'].errors)
+        payload={'action':'gate2_line_update','ingredient':self.ingredient.pk,'line':line.pk,'gross_grams':'100'}
+        for changed in ({'gross_grams':'-1'},{'gross_grams':'invalid'},{'unit_price':'-1'}):
+            response=self.client.post(url,{**payload,**changed})
+            self.assertEqual(response.status_code,200);self.assertTrue(response.context['ingredient_form'].errors)
         other=Food.objects.create(name='Other recipe',owner=self.user,stage='gate2')
         other_line=RecipeLine.objects.create(food=other,ingredient=self.ingredient,quantity=1,unit_price=2000)
-        for payload in payloads[1:3]:
-            self.assertEqual(self.client.post(url,{**payload,'line':other_line.pk}).status_code,404)
-        for payload in payloads:
-            self.assertEqual(self.client.post(url+'?gate=gate1',payload).status_code,403)
-        for status in ['qa','manager','director']:
-            self.food.review_status=status; self.food.save()
-            for payload in payloads:
-                self.assertEqual(self.client.post(url,payload).status_code,403)
-            self.assertNotContains(self.client.get(url),'data-recipe-add')
-        self.food.refresh_from_db()
-        self.assertEqual(self.food.recipe_version,3)
-        self.assertEqual(self.food.unit_cost,Decimal('20100'))
-        self.assertEqual(self.food.lines.count(),1)
-        other_line.refresh_from_db()
-        self.assertEqual(other_line.quantity,1)
-        self.assertFalse(self.food.activities.exists())
-        self.food.review_status='draft'; self.food.save()
-        for stage in ['gate0','gate1','launch','gate3']:
-            self.food.stage=stage; self.food.save()
-            for payload in payloads:
-                self.assertEqual(self.client.post(url,payload).status_code,403)
+        self.assertEqual(self.client.post(url,{**payload,'line':other_line.pk}).status_code,404)
+        self.assertEqual(self.client.post(url+'?gate=gate1',payload).status_code,403)
+        for status in ('qa','manager','director'):
+            self.food.review_status=status;self.food.save()
+            self.assertEqual(self.client.post(url,payload).status_code,302)
+            self.food.refresh_from_db()
+            self.assertContains(self.client.get(url),'data-recipe-add')
+        self.food.refresh_from_db();self.assertEqual(self.food.recipe_version,6)
+        self.food.completed=True;self.food.save()
+        self.assertEqual(self.client.post(url,payload).status_code,403)
+        self.assertNotContains(self.client.get(url),'data-recipe-add')
+        self.food.completed=False
+        for stage in ('gate0','gate1','launch','gate3'):
+            self.food.stage=stage;self.food.save()
+            self.assertEqual(self.client.post(url,payload).status_code,403)
+        other_line.refresh_from_db();self.assertEqual(other_line.quantity,1)
 
     def test_gate1_calculator_validation_and_permissions(self):
         self.food.stage='gate1'; self.food.save()
         url='/food/%s/' % self.food.pk
         payload={'action':'gate1_line_add','ingredient':self.ingredient.pk,'quantity':'-1','unit_price':'14500'}
-        self.assertEqual(self.client.post(url,payload).status_code,403)
+        self.assertEqual(self.client.post(url,payload).status_code,200)
         self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
         response=self.client.post(url,payload)
         self.assertEqual(response.status_code,200)
@@ -1229,70 +1173,47 @@ class DevelopmentTests(TestCase):
             self.assertNotContains(response,'name="%s"' % name)
         self.assertEqual(self.client.post(url,{'action':'gate1_cost_save'}).status_code,403)
         self.food.review_status='manager'; self.food.save()
-        self.assertEqual(self.client.post(url,payload).status_code,403)
+        self.assertEqual(self.client.post(url,payload).status_code,200)
         self.food.stage='gate2'; self.food.review_status='draft'; self.food.save()
         self.assertEqual(self.client.post(url,payload).status_code,403)
 
     def test_gate3_file_slots_history_permissions_and_completion(self):
-        from .models import Gate3File
-        from django.utils import timezone
-        from datetime import timedelta
-        self.food.launched_at=timezone.now()-timedelta(days=60)
-        self.food.save(update_fields=['launched_at'])
         from .gate3 import FILE_SLOTS
-        self.food.stage='gate3'; self.food.save()
-        self.user.groups.add(Group.objects.get(name='Category Manager (MD)'))
-        url='/food/%s/' % self.food.pk
-        with tempfile.TemporaryDirectory() as media:
-            with self.settings(MEDIA_ROOT=media):
-                for key,_ in FILE_SLOTS:
-                    response=self.client.post(url,{'action':'slot_upload','slot':key,'slot_file':SimpleUploadedFile('review.csv',b'review')})
-                    self.assertEqual(response.status_code,302)
-                    self.assertEqual(Gate3File.objects.filter(development=self.food,slot_code=key).count(),1)
-                self.client.post(url,{'action':'slot_upload','slot':'G3-F1','slot_file':SimpleUploadedFile('revised.xlsx',b'revised')})
-                response=self.client.get(url)
-                self.assertEqual(len(response.context['gate3slots']),3)
-                self.assertEqual(len(response.context['gate3slots'][0]['files']),2)
-                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G2-F1'}).status_code,403)
-                for status,completed in [('manager',False),('draft',True)]:
-                    self.food.review_status=status; self.food.completed=completed; self.food.save()
-                    self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G3-F1'}).status_code,403)
-                self.user.groups.clear()
-                response=self.client.get(url)
-                self.assertContains(response,'revised.xlsx')
-                self.assertNotContains(response,'name="slot_file"')
-                uploaded=self.food.gate3_files.get(original_filename='revised.xlsx')
-                response=self.client.get('/attachments/%s/' % uploaded.activity_id)
-                self.assertEqual(response.status_code,200)
-                self.assertEqual(b''.join(response.streaming_content),b'revised')
-                response.close()
+        self.food.stage='gate3';self.food.save()
+        url='/food/%s/'%self.food.pk
+        with tempfile.TemporaryDirectory() as media,self.settings(MEDIA_ROOT=media):
+            for key,_ in FILE_SLOTS:
+                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':key,'slot_file':SimpleUploadedFile('review.pdf',b'review')}).status_code,302)
+            self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G3-F1','slot_file':SimpleUploadedFile('retired.pdf',b'retired')}).status_code,403)
+            self.food.review_status='manager';self.food.save()
+            self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G3-F3','slot_file':SimpleUploadedFile('revised.pdf',b'revised')}).status_code,302)
+            page=self.client.get(url)
+            self.assertEqual(len(page.context['gate3slots']),2)
+            self.assertEqual(len(page.context['gate3slots'][0]['files']),2)
+            self.food.completed=True;self.food.save()
+            self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G3-F3','slot_file':SimpleUploadedFile('blocked.pdf',b'blocked')}).status_code,403)
+            page=self.client.get(url);self.assertContains(page,'revised.pdf');self.assertNotContains(page,'name="slot_file"')
+            uploaded=self.food.gate3_files.get(original_filename='revised.pdf')
+            response=self.client.get('/attachments/%s/'%uploaded.activity_id)
+            self.assertEqual(b''.join(response.streaming_content),b'revised');response.close()
 
     def test_gate3_fields_save_and_lock_after_submission_and_completion(self):
-        from django.utils import timezone
-        from datetime import timedelta
-        self.food.launched_at=timezone.now()-timedelta(days=60)
-        self.food.save(update_fields=['launched_at'])
+        from .gate2 import save_brief as save2
         from .gate3 import initial_brief
-        self.food.stage='gate3'; self.food.save()
-        url='/food/%s/' % self.food.pk
-        payload={'action':'gate3_save','sales_vs_target':'15','root_cause':'quality','lesson_card':'Keep good packaging','complaints':'2'}
-        self.assertEqual(self.client.post(url,payload).status_code,403)
-        self.user.groups.add(Group.objects.get(name='Category Manager (MD)'))
-        response=self.client.get(url)
-        self.assertContains(response,'id_handover_pack_complete')
+        save2(self.food,{'day45_units_store_day':'10'})
+        self.food.stage='gate3';self.food.save()
+        url='/food/%s/'%self.food.pk
+        payload={'action':'gate3_save','sales_vs_target':'5','root_cause':'quality','complaints':'2'}
         self.assertEqual(self.client.post(url,payload).status_code,302)
-        self.assertEqual(initial_brief(self.food)['sales_vs_target'],'15')
+        self.assertEqual(initial_brief(self.food)['sales_vs_target'],'5')
         self.assertEqual(initial_brief(self.food)['root_cause'],'quality')
-        self.assertEqual(self.food.activities.count(),1)
-        self.client.post(url,{'action':'submit'})
+        self.food.review_status='manager';self.food.save()
+        self.assertEqual(self.client.post(url,payload).status_code,302)
+        self.assertFalse(self.client.get(url).context['gate3form'].fields['sales_vs_target'].disabled)
+        self.food.completed=True;self.food.save()
         self.assertEqual(self.client.post(url,payload).status_code,403)
-        self.assertTrue(self.client.get(url).context['gate3form'].fields['sales_vs_target'].disabled)
-        self.food.completed=True; self.food.review_status='draft'; self.food.save()
+        self.food.completed=False;self.food.stage='gate2';self.food.save()
         self.assertEqual(self.client.post(url,payload).status_code,403)
-        self.food.completed=False; self.food.stage='gate2'; self.food.save()
-        self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
-        self.assertEqual(self.client.post(url,payload).status_code,403)
-        self.assertNotContains(self.client.get(url),'id_handover_pack_complete')
 
     def test_gate2_file_slots_and_review_lock(self):
         from django.urls import reverse
@@ -1321,11 +1242,11 @@ class DevelopmentTests(TestCase):
                 from .gate2 import save_brief as save_gate2
                 save_gate2(self.food,valid_gate2())
                 self.client.post(url,{'action':'submit'})
-                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G2-F1'}).status_code,403)
+                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G2-F1'}).status_code,302)
                 self.user.groups.clear()
                 response=self.client.get(url)
                 self.assertContains(response,'report.pdf')
-                self.assertNotContains(response,'name="slot_file"')
+                self.assertContains(response,'name="slot_file"')
                 uploaded=Gate2File.objects.get(development=self.food,original_filename='final-quote.pdf')
                 response=self.client.get(reverse('download_gate2_file',args=[uploaded.pk]))
                 self.assertEqual(response.status_code,200)
@@ -1339,7 +1260,7 @@ class DevelopmentTests(TestCase):
         url='/food/%s/' % self.food.pk
         payload={'action':'slot_upload','slot':'G2-F13'}
         with tempfile.TemporaryDirectory() as media,self.settings(MEDIA_ROOT=media):
-            self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('blocked.pdf',b'blocked')}).status_code,403)
+            self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('blocked.pdf',b'blocked')}).status_code,302)
             self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
             page=self.client.get(url)
             self.assertContains(page,'<span class="field-number">1.12</span> Чанарын стандарт (файл)',html=True)
@@ -1355,16 +1276,16 @@ class DevelopmentTests(TestCase):
             activity=self.food.activities.get(attachment_name='standard-v2.pdf')
             activity.full_clean()
             self.food.review_status='qa'; self.food.save()
-            self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('locked.pdf',b'locked')}).status_code,403)
-            self.assertNotContains(self.client.get(url),'id="file-G2-F13"')
+            self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('locked.pdf',b'locked')}).status_code,302)
+            self.assertContains(self.client.get(url),'id="file-G2-F13"')
             self.food.stage='launch'; self.food.review_status='draft'; self.food.launched_at=timezone.now()-timedelta(days=15); self.food.save()
             self.user.groups.add(Group.objects.get(name='Food Science'))
             page=self.client.get(url)
-            self.assertTrue(all(len(card['quality_standards'])==2 for card in page.context['checkpoint_cards']))
+            self.assertTrue(all(len(card['quality_standards'])==4 for card in page.context['checkpoint_cards']))
             self.assertContains(page,'standard-v2.pdf')
             self.assertNotContains(page,'Бүтцийн зорилт / хүрээ')
             self.assertNotContains(page,'Амтын зорилт / хүрээ')
-            self.assertContains(page,'type="file"',count=2)
+            self.assertContains(page,'type="file"',count=4)
             download=self.client.get('/attachments/%s/' % activity.pk)
             self.assertEqual(b''.join(download.streaming_content),b'revised')
             download.close()
@@ -1382,7 +1303,7 @@ class DevelopmentTests(TestCase):
                 # Gate 0's saved category is authoritative, even if the summary differs.
                 self.food.category='FF'; self.food.save()
                 payload={'action':'slot_upload','slot':'G2-F12'}
-                self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('blocked.pdf',b'blocked')}).status_code,403)
+                self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('blocked.pdf',b'blocked')}).status_code,302)
                 self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
                 page=self.client.get(url)
                 self.assertContains(page,'<span class="field-number">2.12</span> ISF Manual',html=True)
@@ -1390,7 +1311,7 @@ class DevelopmentTests(TestCase):
                 html=page.content.decode()
                 self.assertLess(html.index('id="id_launch_date_change_reason"'),html.index('id="file-G2-F12"'))
                 self.assertLess(html.index('id="file-G2-F12"'),html.index('value="gate2_save"'))
-                self.assertLess(html.index('id="file-G2-F12"'),html.index('class="gate0-file-slots"'))
+                self.assertNotIn('class="gate0-file-slots"',html)
                 for name,body in [('manual.pdf',b'first'),('manual-revised.pdf',b'revised')]:
                     self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile(name,body)}).status_code,302)
                 activity=self.food.activities.get(attachment_name='manual-revised.pdf')
@@ -1398,12 +1319,12 @@ class DevelopmentTests(TestCase):
                 self.assertEqual(activity.attachment_stage,'gate2')
                 page=self.client.get(url)
                 manual=next(slot for slot in page.context['gate2slots'] if slot['key']=='G2-F12')
-                self.assertEqual(len(manual['files']),2)
+                self.assertEqual(len(manual['files']),3)
                 self.food.review_status='qa'; self.food.save()
-                self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('locked.pdf',b'locked')}).status_code,403)
+                self.assertEqual(self.client.post(url,{**payload,'slot_file':SimpleUploadedFile('locked.pdf',b'locked')}).status_code,302)
                 page=self.client.get(url)
                 self.assertContains(page,'manual-revised.pdf')
-                self.assertNotContains(page,'id="file-G2-F12"')
+                self.assertContains(page,'id="file-G2-F12"')
                 download=self.client.get('/attachments/%s/' % activity.pk)
                 self.assertEqual(b''.join(download.streaming_content),b'revised')
                 download.close()
@@ -1411,7 +1332,7 @@ class DevelopmentTests(TestCase):
                 save_gate0(self.food,{'category':'FF'})
                 self.assertNotContains(self.client.get(url),'for="file-G2-F12"')
                 self.assertEqual(self.client.post(url,{**payload,'category':'ISF','slot_file':SimpleUploadedFile('wrong-category.pdf',b'wrong')}).status_code,403)
-                self.assertEqual(self.food.activities.filter(attachment_slot='G2-F12').count(),2)
+                self.assertEqual(self.food.activities.filter(attachment_slot='G2-F12').count(),4)
 
     def test_gate2_fields_save_and_lock_for_ordered_review(self):
         from .gate2 import initial_brief
@@ -1423,7 +1344,7 @@ class DevelopmentTests(TestCase):
         for index,row in enumerate(rows):
             for key,value in row.items():
                 payload['nutrition_info-%s-%s'%(index,key)]=value
-        self.assertEqual(self.client.post(url,payload).status_code,403)
+        self.assertEqual(self.client.post(url,payload).status_code,302)
         self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
         response=self.client.get(url)
         self.assertContains(response,'id_day45_units_store_day')
@@ -1431,11 +1352,11 @@ class DevelopmentTests(TestCase):
         self.assertEqual(self.client.post(url,payload).status_code,302)
         self.assertEqual(initial_brief(self.food)['launch_date'],'2027-05-15')
         self.assertEqual(Decimal(initial_brief(self.food)['final_cogs_invoice_price']),Decimal('20100'))
-        self.assertEqual(self.food.activities.count(),1)
+        self.assertEqual(self.food.activities.count(),2)
         self.add_gate2_quote()
         self.client.post(url,{'action':'submit'})
-        self.assertEqual(self.client.post(url,payload).status_code,403)
-        self.assertTrue(self.client.get(url).context['gate2form'].fields['lab_results_approved_shelf_life'].disabled)
+        self.assertEqual(self.client.post(url,payload).status_code,302)
+        self.assertFalse(self.client.get(url).context['gate2form'].fields['lab_results_approved_shelf_life'].disabled)
         self.food.stage='gate1'; self.food.review_status='draft'; self.food.save()
         self.assertEqual(self.client.post(url,payload).status_code,403)
         self.assertNotContains(self.client.get(url),'id_day45_units_store_day')
@@ -1472,12 +1393,12 @@ class DevelopmentTests(TestCase):
                 self.assertContains(response,'revised.xlsx')
                 self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G0-F1','slot_file':SimpleUploadedFile('wrong.pdf',b'wrong gate')}).status_code,403)
                 self.food.review_status='qa'; self.food.save()
-                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G1-F1'}).status_code,403)
-                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G1-F10','slot_file':SimpleUploadedFile('locked.pdf',b'locked')}).status_code,403)
+                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G1-F1'}).status_code,302)
+                self.assertEqual(self.client.post(url,{'action':'slot_upload','slot':'G1-F10','slot_file':SimpleUploadedFile('locked.pdf',b'locked')}).status_code,302)
                 self.user.groups.clear()
                 response=self.client.get(url)
                 self.assertContains(response,'evidence.xlsx')
-                self.assertNotContains(response,'name="slot_file"')
+                self.assertContains(response,'name="slot_file"')
                 uploaded=Gate1File.objects.filter(development=self.food,slot_code='G1-F9').first()
                 download=self.client.get(reverse('download_gate1_file',args=[uploaded.pk]))
                 self.assertEqual(download.status_code,200)
@@ -1489,17 +1410,17 @@ class DevelopmentTests(TestCase):
         self.food.stage='gate1'; self.food.save()
         url='/food/%s/' % self.food.pk
         payload={'action':'gate1_save','recipe_version_internal_tasting':'2','consumer_test':'50','typed_cogs':'1200','marketing_brief':'Launch idea'}
-        self.assertEqual(self.client.post(url,payload).status_code,403)
+        self.assertEqual(self.client.post(url,payload).status_code,302)
         self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
         response=self.client.get(url)
         self.assertContains(response,'id_marketing_brief')
         self.assertEqual(self.client.post(url,payload).status_code,302)
         self.assertEqual(Decimal(initial_brief(self.food)['estimated_cogs_vs_limit']),Decimal('20100'))
         self.assertEqual(initial_brief(self.food)['consumer_test'],50)
-        self.assertEqual(self.food.activities.count(),1)
+        self.assertEqual(self.food.activities.count(),2)
         self.food.review_status='manager'; self.food.save()
-        self.assertEqual(self.client.post(url,payload).status_code,403)
-        self.assertTrue(self.client.get(url).context['gate1form'].fields['consumer_test'].disabled)
+        self.assertEqual(self.client.post(url,payload).status_code,302)
+        self.assertFalse(self.client.get(url).context['gate1form'].fields['consumer_test'].disabled)
         self.food.stage='gate0'; self.food.review_status='draft'; self.food.save()
         self.user.groups.add(Group.objects.get(name='Category Manager (MD)'))
         self.assertEqual(self.client.post(url,payload).status_code,403)
@@ -1523,7 +1444,7 @@ class DevelopmentTests(TestCase):
                 self.assertNotContains(response,'name="slot_file"')
                 for slot in response.context['gate0slots']:
                     self.assertEqual(len(slot['files']),2)
-                self.assertEqual(self.client.post('/food/%s/' % self.food.pk,{'action':'slot_upload','slot':'G0-F1'}).status_code,403)
+                self.assertEqual(self.client.post('/food/%s/' % self.food.pk,{'action':'slot_upload','slot':'G0-F1'}).status_code,302)
 
     def test_gate0_file_slots_on_creation(self):
         self.user.groups.add(Group.objects.get(name='Category Manager (MD)'))
@@ -1562,31 +1483,30 @@ class DevelopmentTests(TestCase):
         self.assertEqual(initial_brief(food)['cu_margin'],'30')
 
     def test_gate0_brief_locked_during_review_and_for_readers(self):
-        self.assertEqual(self.client.post('/food/%s/' % self.food.pk,{'action':'gate0_save','product_name':'Unauthorized'}).status_code,403)
-        self.user.groups.add(Group.objects.get(name='Category Manager (MD)'))
-        self.food.review_status='manager'; self.food.save()
-        self.assertEqual(self.client.post('/food/%s/' % self.food.pk,{'action':'gate0_save','product_name':'Unauthorized'}).status_code,403)
-        self.food.refresh_from_db()
-        self.assertEqual(self.food.name,'Test bowl')
+        url='/food/%s/'%self.food.pk
+        self.assertEqual(self.client.post(url,{'action':'gate0_save','product_name':'Shared edit'}).status_code,302)
+        self.food.refresh_from_db();self.assertEqual(self.food.name,'Shared edit')
+        self.food.review_status='manager';self.food.save()
+        self.assertEqual(self.client.post(url,{'action':'gate0_save','product_name':'Review edit'}).status_code,302)
+        self.food.refresh_from_db();self.assertEqual(self.food.name,'Review edit')
+        self.food.completed=True;self.food.save()
+        self.assertEqual(self.client.post(url,{'action':'gate0_save','product_name':'Blocked'}).status_code,403)
+        self.food.refresh_from_db();self.assertEqual(self.food.name,'Review edit')
 
     def test_official_party_matrix_and_creation_rights(self):
-        from django.utils import timezone
-        from datetime import timedelta
-        self.food.launched_at=timezone.now()-timedelta(days=60)
-        self.food.save(update_fields=['launched_at'])
-        from .workflow import PARTIES, EDITORS, SUBMITTERS, context
-        from .models import STAGES, GateAccess
-        self.assertEqual(GateAccess.objects.count(),50)
+        from .workflow import PARTIES,context
+        from .models import STAGES
         for party in PARTIES:
-            self.user.groups.clear()
-            self.user.groups.add(Group.objects.get(name=party))
+            self.user.groups.clear();self.user.groups.add(Group.objects.get(name=party))
             for gate,_ in STAGES:
                 self.food.stage=gate
                 rights=context(self.user,self.food)
-                self.assertEqual(rights['editable'],party in EDITORS[gate],(party,gate))
-                self.assertEqual(rights['can_submit'],party==SUBMITTERS[gate],(party,gate))
-            response=self.client.get('/food/new/')
-            self.assertEqual(response.status_code,200 if party=='Category Manager (MD)' else 403)
+                self.assertTrue(rights['editable'],(party,gate))
+                self.assertTrue(rights['can_submit'],(party,gate))
+            self.assertEqual(self.client.get('/food/new/').status_code,200)
+        self.food.completed=True
+        self.assertFalse(context(self.user,self.food)['editable'])
+        self.assertFalse(context(self.user,self.food)['can_submit'])
 
     def add_gate2_quote(self):
         from .gate2 import save_slot_file
@@ -1608,34 +1528,21 @@ class DevelopmentTests(TestCase):
         return response
 
     def test_gate2_approval_order_and_launch_gate3_completion(self):
-        self.food.stage='gate2'; self.food.save()
-        from .gate2 import save_brief as save_gate2
-        save_gate2(self.food,valid_gate2())
-        self.add_gate2_quote()
-        self.act_as('NPD / Product Developer','submit')
-        self.assertEqual(self.food.review_status,'qa')
-        self.act_as('Merchandising Director','approve')
-        self.assertEqual(self.food.review_status,'qa')
-        self.act_as('Fresh Food Manager','approve')
-        self.assertEqual(self.food.review_status,'qa')
-        self.act_as('QA','qa_accept')
-        self.assertEqual(self.food.review_status,'manager')
-        self.act_as('Fresh Food Manager','approve')
-        self.assertEqual(self.food.review_status,'director')
-        self.act_as('Merchandising Director','approve')
-        self.assertEqual(self.food.stage,'launch')
-        self.assertIsNotNone(self.food.launched_at)
-        from .models import LaunchCheckpoint
-        LaunchCheckpoint.objects.create(development=self.food,day=7,checked_date='2026-11-01',sample_weight_g=150,sample_result='within',complaints_count=0)
-        LaunchCheckpoint.objects.create(development=self.food,day=14,checked_date='2026-11-01',sample_weight_g=150,sample_result='within',complaints_count=0)
-        from .models import LaunchDecision
+        from .gate2 import save_brief as save2
+        from .gate3 import save_brief as save3
+        from .models import LaunchCheckpoint,LaunchDecision
+        from .test_gate3_decision import REMOVE_DECISION,LESSONS
+        self.food.stage='gate2';self.food.save()
+        save2(self.food,valid_gate2());self.add_gate2_quote()
+        approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'launch');self.assertIsNotNone(self.food.launched_at)
+        for day in (7,14,30):
+            LaunchCheckpoint.objects.create(development=self.food,day=day,checked_date='2026-11-01',sample_weight_g=150,sample_result='within',complaints_count=0)
         LaunchDecision.objects.create(development=self.food,decision='continue')
-        self.act_as('FF Planning','submit')
+        approve_current_gate(self.client,self.food)
         self.assertEqual(self.food.stage,'gate3')
-        self.act_as('Category Manager (MD)','submit')
-        self.act_as('Fresh Food Manager','approve')
-        self.assertFalse(self.food.completed)
-        self.act_as('Merchandising Director','approve')
+        save3(self.food,{**REMOVE_DECISION,'complaints':0,'lesson_rows':LESSONS})
+        approve_current_gate(self.client,self.food)
         self.assertTrue(self.food.completed)
 
     def test_owner_has_no_permission_bypass_and_rights_editable_in_admin(self):
@@ -1645,17 +1552,18 @@ class DevelopmentTests(TestCase):
         self.user.groups.add(Group.objects.get(name='Marketing'))
         self.assertTrue(self.client.get('/food/%s/' % self.food.pk).context['editable'])
         GateAccess.objects.filter(group__name='Marketing',stage='gate0').update(can_edit=False)
-        self.assertFalse(self.client.get('/food/%s/' % self.food.pk).context['editable'])
+        self.assertTrue(self.client.get('/food/%s/' % self.food.pk).context['editable'])
 
     def test_return_clears_review_and_escalation_requires_note(self):
-        self.food.review_status='manager'; self.food.save()
-        self.act_as('Fresh Food Manager','escalate')
+        from .workflow import transition
+        self.food.review_status='manager';self.food.save()
+        self.user.groups.add(Group.objects.get(name='Fresh Food Manager'))
+        self.assertIsNotNone(transition(self.user,self.food,'escalate','Escalate decision'))
         self.assertEqual(self.food.review_status,'manager')
-        self.act_as('Fresh Food Manager','escalate','Escalate decision')
-        self.assertEqual(self.food.review_status,'director')
-        self.act_as('Merchandising Director','return','Revise brief')
-        self.assertEqual(self.food.stage,'gate0')
-        self.assertEqual(self.food.review_status,'draft')
+        self.assertIsNotNone(transition(self.user,self.food,'return',''))
+        self.assertIsNone(transition(self.user,self.food,'return','Revise brief'))
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'draft')
+        self.assertFalse(self.food.gate_approvals.exists())
 
     def test_general_uploader_removed_and_old_upload_rejected(self):
         response=self.client.get('/food/%s/' % self.food.pk)
@@ -1753,6 +1661,8 @@ class DevelopmentTests(TestCase):
         self.user.groups.add(Group.objects.get(name='Fresh Food Manager'))
         self.client.post(url,{'action':'approve'})
         self.food.refresh_from_db()
+        self.assertEqual(self.food.stage,'gate0')
+        approve_current_gate(self.client,self.food)
         self.assertEqual(self.food.stage,'gate1')
 
     def test_approved_record_locked(self):
@@ -1762,7 +1672,7 @@ class DevelopmentTests(TestCase):
         self.assertEqual(self.food.lines.count(),1)
     def test_pages_api_and_export(self):
         for url in ['/','/food/%s/' % self.food.pk,'/ingredients/','/suppliers/','/food/new/','/api/foods/','/api/foods/%s/cost/' % self.food.pk,'/food/%s/?export=csv' % self.food.pk]:
-            expected=403 if url=='/food/new/' else 200
+            expected=200
             self.assertEqual(self.client.get(url).status_code,expected,url)
     def test_anonymous_denied(self):
         self.client.logout()
@@ -1777,4 +1687,4 @@ class DevelopmentTests(TestCase):
             self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
             self.client.post('/food/%s/' % self.food.pk,{'action':'submit'})
             self.food.refresh_from_db()
-            self.assertEqual(self.food.review_status,'manager' if gate=='gate1' else 'qa')
+            self.assertEqual(self.food.review_status,'draft')

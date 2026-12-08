@@ -74,7 +74,7 @@ class Gate2LabelTests(TestCase):
             self.upload(slot)
         self.food.review_status='draft';self.food.save()
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
     def test_rows_save_edit_remove_and_validate(self):
         data={'action':'gate2_save','nutrition_info-TOTAL_FORMS':'2'}
