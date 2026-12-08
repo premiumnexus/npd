@@ -11,13 +11,14 @@ from django.utils import timezone
 
 
 SELECTIONS = {
+    1: {'first_food_safety_risk':'Gate1Allergen','high_risk_inputs':'Gate1HighRiskInput'},
     2: {'marketing_channels':'Gate2MarketingChannel'},
-    0: {'improvement_reasons': 'Gate0ImprovementReason', 'daypart': 'Gate0Daypart',
+    0: {'improvement_reasons': 'Gate0ImprovementReason', 'daypart': 'Gate0Daypart', 'producer':'Gate0Producer',
         'first_food_safety_risk': 'Gate0Allergen', 'high_risk_inputs': 'Gate0HighRiskInput'},
     3: {'lesson_tags': 'Gate3LessonTag', 'complaint_types':'Gate3ComplaintType'},
 }
 ROWS = {
-    3: {'lesson_rows':'Gate3LessonRow','improvement_actions':'Gate3ImprovementAction'},
+    3: {'lesson_rows':'Gate3LessonRow','cause_rows':'Gate3CauseRow','improvement_actions':'Gate3ImprovementAction'},
     2: {'nutrition_info':'Gate2Nutrition'},
     0: {'evidence': 'Gate0Evidence', 'competitor_benchmark': 'Gate0Competitor', 'analog_skus_sales_target': 'Gate0AnalogSKU',
         'cannibalisation': 'Gate0Cannibalisation'},
@@ -79,7 +80,7 @@ def persist(registry, alias, gate, development_id, payload):
             child = registry.get_model('development', child_name)
             child.objects.using(alias).filter(gate_id=development_id).delete()
             rows = payload.get(name, [])
-            if name == 'daypart' and isinstance(rows, str):
+            if name in ('daypart','producer') and isinstance(rows, str):
                 rows = [rows] if rows else []
             if rows in (None, ''): rows = []
             if not isinstance(rows, list):

@@ -36,11 +36,15 @@ class Gate2LabelTests(TestCase):
         self.assertEqual(section.count('class="required-star"'),5)
         self.assertIn('name="nutrition_info-0-energy_kcal"',section)
         self.assertIn('name="nutrition_info-__prefix__-salt_g"',section)
-        bottom=html.split('<section class="gate0-file-slots"',1)[1]
+        self.assertIn('name="nutrition_info-0-sugar_g"',section)
+        self.assertIn('name="nutrition_info-__prefix__-sugar_g"',section)
+        self.assertIn('Сахар (г)',section)
+        self.assertIn('Тослог',section)
+        self.assertNotIn('Өөх (г)',section)
+        self.assertNotIn('Файл хавсаргах талбарууд',html)
         for slot in ('G2-F7','G2-F8'):
             self.assertEqual(html.count('id="file-%s"'%slot),1)
             self.assertIn('id="file-%s"'%slot,section)
-            self.assertNotIn('id="file-%s"'%slot,bottom)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
 
     def test_required_values_block_submission_and_approval(self):
@@ -70,7 +74,7 @@ class Gate2LabelTests(TestCase):
             self.upload(slot)
         self.food.review_status='draft';self.food.save()
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
     def test_rows_save_edit_remove_and_validate(self):
         data={'action':'gate2_save','nutrition_info-TOTAL_FORMS':'2'}
@@ -81,15 +85,24 @@ class Gate2LabelTests(TestCase):
         self.assertEqual(self.client.post(self.url,data).status_code,302)
         rows=list(Gate2Nutrition.objects.filter(gate_id=self.food.pk))
         self.assertEqual(len(rows),2);self.assertEqual(rows[1].salt_g,Decimal('0'))
+        self.assertEqual(rows[0].sugar_g,Decimal('2.5'))
+        self.assertEqual(initial_brief(self.food)['nutrition_info'][0]['sugar_g'],'2.5')
         self.assertEqual(len(initial_brief(self.food)['nutrition_info']),2)
         data['nutrition_info-0-DELETE']='on';data['nutrition_info-1-energy_kcal']='210.25'
+        data['nutrition_info-1-sugar_g']='0'
         self.client.post(self.url,data)
         row=Gate2Nutrition.objects.get(gate_id=self.food.pk)
         self.assertEqual(row.position,0);self.assertEqual(row.energy_kcal,Decimal('210.25'))
+        self.assertEqual(row.sugar_g,Decimal('0'))
         partial={**COMPLETE,'nutrition_info':[{'energy_kcal':'0'}]}
         self.assertTrue(Gate2Form(partial,food=self.food).is_valid())
         form=Gate2Form(partial,food=self.food,submission=True)
         self.assertFalse(form.is_valid());self.assertIn('nutrition_info',form.errors)
+        missing_sugar={**COMPLETE,'nutrition_info':[{key:value for key,value in COMPLETE['nutrition_info'][0].items() if key!='sugar_g'}]}
+        self.assertTrue(Gate2Form(missing_sugar,food=self.food).is_valid())
+        self.assertFalse(Gate2Form(missing_sugar,food=self.food,submission=True).is_valid())
+        negative_sugar={**COMPLETE,'nutrition_info':[{**COMPLETE['nutrition_info'][0],'sugar_g':'-1'}]}
+        self.assertFalse(Gate2Form(negative_sugar,food=self.food).is_valid())
         invalid={**COMPLETE,'nutrition_info':[{**COMPLETE['nutrition_info'][0],'salt_g':'-1'}]}
         form=Gate2Form(invalid,food=self.food)
         self.assertFalse(form.is_valid());self.assertIn('nutrition_info',form.errors)

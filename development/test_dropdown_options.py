@@ -49,37 +49,28 @@ class SharedDropdownTests(SharedDropdownTestCase):
         self.assertEqual(self.add(field='subcategory', scope='unknown').status_code, 400)
 
     def test_every_gate_and_repeat_row_loads_shared_choices(self):
-        from .gate2_typed import Gate2Form
-        from .gate3_typed import Gate3Form
-        for stage, form_class, field in [('gate1', Gate1Form, 'pack_material'),
-                                          ('gate2', Gate2Form, 'label_checked'),
-                                          ('gate3', Gate3Form, 'root_cause')]:
-            self.food.stage = stage
-            self.food.launched_at = timezone.now() - timedelta(days=46)
-            self.food.save()
-            response = self.add(stage=stage, field=field, food=self.food.pk, label='Shared label')
-            self.assertEqual(response.status_code, 201)
-            form = form_class({field: 'Shared label'}, food=self.food)
-            self.assertTrue(form.is_valid(), form.errors)
-        self.food.stage = 'gate1'
-        self.food.save()
-        response = self.add(stage='gate1', field='raw_material_spec_price_moq_second_source.spec_written',
-                            food=self.food.pk, label='Pending')
-        self.assertEqual(response.status_code, 201)
-        self.assertIn(('Pending', 'Pending'), MaterialRow().fields['spec_written'].choices)
-        form = Gate1Form({'raw_material_spec_price_moq_second_source-TOTAL_FORMS': '1',
-                          'raw_material_spec_price_moq_second_source-0-spec_written': 'Pending'})
-        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(self.add(stage='gate1',field='pack_material',food=self.food.pk,label='Shared material').status_code,201)
+        form=Gate1Form({'pack_material':'Shared material'},food=self.food)
+        self.assertTrue(form.is_valid(),form.errors)
+        self.assertEqual(self.add(stage='gate1',field='raw_material_spec_price_moq_second_source.spec_written',food=self.food.pk,label='Pending').status_code,201)
+        self.assertIn(('Pending','Pending'),MaterialRow().fields['spec_written'].choices)
+        form=Gate1Form({'raw_material_spec_price_moq_second_source-TOTAL_FORMS':'1','raw_material_spec_price_moq_second_source-0-spec_written':'Pending'})
+        self.assertTrue(form.is_valid(),form.errors)
+        for stage,field in (('gate2','cold_chain_temperature'),('gate3','root_cause')):
+            self.food.stage=stage;self.food.save()
+            self.assertEqual(self.add(stage=stage,field=field,food=self.food.pk,label='Unsupported option').status_code,403)
+        self.assertFalse(SharedDropdownOption.objects.filter(label='Unsupported option').exists())
 
     def test_permissions_and_locked_fields(self):
-        self.assertEqual(self.add(stage='gate2', field='label_checked', food=self.food.pk).status_code, 403)
-        self.food.review_status = 'manager'
-        self.food.save()
-        self.assertEqual(self.add(stage='gate1', field='capacity_constraint', food=self.food.pk).status_code, 403)
-        self.client.force_login(User.objects.create_user('viewer', password='test'))
-        self.assertEqual(self.add().status_code, 403)
-        self.assertEqual(self.add(stage='gate1', field='capacity_constraint', food=self.food.pk).status_code, 403)
-        self.assertEqual(SharedDropdownOption.objects.count(), 0)
+        self.assertEqual(self.add(stage='gate2',field='label_checked',food=self.food.pk).status_code,403)
+        self.food.review_status='manager';self.food.save()
+        self.client.force_login(User.objects.create_user('viewer',password='test'))
+        self.assertEqual(self.add().status_code,201)
+        self.assertEqual(self.add(stage='gate1',field='pack_material',food=self.food.pk).status_code,201)
+        self.assertEqual(self.add(stage='gate1',field='capacity_constraint',food=self.food.pk).status_code,403)
+        self.food.completed=True;self.food.save()
+        self.assertEqual(self.add(stage='gate1',field='pack_material',food=self.food.pk,label='Blocked').status_code,403)
+        self.assertEqual(SharedDropdownOption.objects.count(),2)
 
     def test_invalid_requests_and_existing_choices(self):
         for values in [{'label': ''}, {'label': '__add_option__'}, {'field': 'product_name'},
@@ -126,8 +117,8 @@ class SharedDropdownTests(SharedDropdownTestCase):
         self.assertEqual(self.food.lines.get().unit_price,ingredient.price)
         self.food.review_status='qa'; self.food.save()
         self.assertEqual(self.add(stage='gate2',field='recipe_ingredient',food=self.food.pk,
-                                 label='Locked ingredient',supplier='Gate 2 supplier',price='4500').status_code,403)
-        self.assertFalse(Ingredient.objects.filter(name='Locked ingredient').exists())
+                                 label='Review ingredient',supplier='Gate 2 supplier',price='4500').status_code,201)
+        self.assertTrue(Ingredient.objects.filter(name='Review ingredient').exists())
 
     def test_added_option_remains_selected_after_food_is_saved(self):
         response = self.add(label='New occasion')

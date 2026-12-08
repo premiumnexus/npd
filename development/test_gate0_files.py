@@ -109,31 +109,18 @@ class Gate0FileStorageTests(TestCase):
 
     def test_uploads_enforce_editor_rights_review_locks_and_current_gate(self):
         self.user.groups.clear()
-        self.assertEqual(self.upload().status_code, 403)
-        self.assertEqual(self.client.post(reverse('create_food'), {
-            'product_name': 'Unauthorized file',
-            'G0-F1': SimpleUploadedFile('blocked.pdf', b'blocked'),
-        }).status_code, 403)
-        self.user.groups.add(Group.objects.get(name='Category Manager (MD)'))
-        for status in ('manager', 'qa', 'director'):
-            self.development.review_status = status
-            self.development.save()
-            self.assertEqual(self.upload().status_code, 403)
-        self.development.review_status = 'draft'
-        self.development.save()
-        self.assertEqual(self.upload(url=self.url + '?gate=gate1').status_code, 403)
-        self.development.stage = 'gate1'
-        self.development.save()
-        self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
-        self.assertEqual(self.upload().status_code, 403)
-        self.development.stage = 'gate0'
-        self.development.completed = True
-        self.development.save()
-        self.user.is_superuser = True
-        self.user.save()
-        self.assertEqual(self.upload().status_code, 403)
-        self.assertFalse(Gate0File.objects.exists())
-        self.assertFalse(self.development.activities.exists())
+        self.assertEqual(self.upload().status_code,302)
+        for status in ('qa','manager','director'):
+            self.development.review_status=status;self.development.save()
+            self.assertEqual(self.upload().status_code,302)
+        before=self.development.activities.count()
+        self.assertEqual(self.upload(url=self.url+'?gate=gate1').status_code,403)
+        self.development.stage='gate1';self.development.save()
+        self.assertEqual(self.upload().status_code,403)
+        self.development.stage='gate0';self.development.completed=True;self.development.save()
+        self.assertEqual(self.upload().status_code,403)
+        self.assertEqual(self.development.activities.count(),before)
+        self.assertEqual(self.development.gate0_files.count(),4)
 
     def test_invalid_slots_and_empty_uploads_do_not_create_file_records(self):
         for slot in ('unknown', 'G0-F3', 'G1-F1', 'G2-F1'):

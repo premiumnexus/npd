@@ -43,8 +43,37 @@ LOGOUT_REDIRECT_URL = '/login/'
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_AGE = 3600
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+SESSION_SAVE_EVERY_REQUEST = True
 REST_FRAMEWORK = {'DEFAULT_AUTHENTICATION_CLASSES':['rest_framework.authentication.SessionAuthentication'],'DEFAULT_PERMISSION_CLASSES':['rest_framework.permissions.IsAuthenticated']}
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
 WSGI_APPLICATION = 'config.wsgi.application'
+
+# Delivery is performed by process_email_notifications, outside web requests.
+# Native installs may keep SMTP values in the ignored local_settings.py file.
+# Environment variables take precedence; local settings do not override the DB.
+if (BASE_DIR / 'config' / 'local_settings.py').exists():
+    from . import local_settings as _local_smtp
+else:
+    _local_smtp = None
+
+
+def _mail_setting(name, default):
+    value = getattr(_local_smtp, name, default)
+    if isinstance(value, bool):
+        value = '1' if value else '0'
+    return os.getenv(name, str(value))
+
+
+EMAIL_NOTIFICATIONS_ENABLED = _mail_setting('EMAIL_NOTIFICATIONS_ENABLED', '0') == '1'
+APPLICATION_BASE_URL = _mail_setting('APPLICATION_BASE_URL', 'http://localhost:8000').rstrip('/')
+EMAIL_BACKEND = _mail_setting('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = _mail_setting('EMAIL_HOST', '')
+EMAIL_PORT = int(_mail_setting('EMAIL_PORT', '587'))
+EMAIL_HOST_USER = _mail_setting('EMAIL_HOST_USER', '')
+EMAIL_HOST_PASSWORD = _mail_setting('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = _mail_setting('EMAIL_USE_TLS', '1') == '1'
+EMAIL_USE_SSL = _mail_setting('EMAIL_USE_SSL', '0') == '1'
+EMAIL_TIMEOUT = int(_mail_setting('EMAIL_TIMEOUT', '10'))
+DEFAULT_FROM_EMAIL = _mail_setting('DEFAULT_FROM_EMAIL', '')

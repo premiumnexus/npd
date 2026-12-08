@@ -22,8 +22,8 @@ class LaunchDecisionTests(TestCase):
         section=html.split('<fieldset class="gate0-identity launch-decision"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Шийдвэр</legend>',section)
         self.assertIn('<small><em>Яаж үргэлжлүүлэх вэ?</em></small>',section)
-        self.assertIn('class="field-number">3.1</span>',section)
-        self.assertIn('class="field-number">3.2</span>',section)
+        self.assertIn('class="field-number">4.1</span>',section)
+        self.assertIn('class="field-number">4.2</span>',section)
         self.assertEqual(section.count('class="required-star"'),1)
         self.assertEqual(html.count('name="decision"'),1)
         for label in ('Үргэлжлүүлэх','Засах','Зогсоох'): self.assertIn(label,section)
@@ -65,22 +65,25 @@ class LaunchDecisionTests(TestCase):
         self.assertEqual(self.client.post(self.url,data).status_code,200)
 
     def test_decision_required_before_advancing(self):
-        for day in (7,14):
+        for day in (7,14,30):
             LaunchCheckpoint.objects.create(development=self.food,day=day,checked_date='2026-11-27',sample_weight_g=150,sample_result='within',complaints_count=0)
         self.client.post(self.url,{'action':'submit'})
         self.food.refresh_from_db();self.assertEqual(self.food.stage,'launch')
         self.client.post(self.url,{'action':'launch_decision_save','decision':'continue'})
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate3')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
+        from .tests import approve_current_gate
+        approve_current_gate(self.client,self.food)
+        self.assertEqual(self.food.stage,'gate3')
 
     def test_permissions_and_historical_section_are_read_only(self):
         payload={'action':'launch_decision_save','decision':'continue'}
         self.user.is_superuser=False;self.user.save()
-        self.assertEqual(self.client.post(self.url,payload).status_code,403)
+        self.assertEqual(self.client.post(self.url,payload).status_code,302)
         self.user.groups.add(Group.objects.get(name='FF Planning'))
         self.assertEqual(self.client.post(self.url,payload).status_code,302)
         self.assertEqual(self.client.post(self.url+'?gate=gate2',payload).status_code,403)
-        for stage,review,complete in [('launch','manager',False),('launch','draft',True),('gate3','draft',False)]:
+        for stage,review,complete in [('launch','draft',True),('gate3','draft',False)]:
             self.food.stage=stage;self.food.review_status=review;self.food.completed=complete;self.food.save()
             self.assertEqual(self.client.post(self.url,payload).status_code,403)
         html=self.client.get(self.url+'?gate=launch').content.decode()
@@ -96,12 +99,15 @@ class LaunchDecisionTests(TestCase):
         for launch_date in (None,timezone.now(),timezone.now()+timedelta(days=45)):
             with self.subTest(launch_date=launch_date):
                 food=Food.objects.create(name='Immediate Gate 3',stage='launch',owner=self.user,launched_at=launch_date)
-                for day in (7,14):
+                for day in (7,14,30):
                     LaunchCheckpoint.objects.create(development=food,day=day,checked_date='2026-11-27',sample_weight_g=150,sample_result='within',complaints_count=0)
                 LaunchDecision.objects.create(development=food,decision='continue')
                 url='/food/%s/'%food.pk
                 self.assertEqual(self.client.post(url,{'action':'submit'}).status_code,302)
-                food.refresh_from_db();self.assertEqual((food.stage,food.review_status),('gate3','draft'))
+                from .tests import approve_current_gate
+                food.refresh_from_db()
+                approve_current_gate(self.client,food)
+                self.assertEqual((food.stage,food.review_status),('gate3','draft'))
                 page=self.client.get(url)
                 self.assertTrue(page.context['editable'])
                 self.assertFalse(page.context['gate3form'].fields['sales_vs_target'].disabled)

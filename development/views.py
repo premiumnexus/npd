@@ -9,7 +9,7 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.views.decorators.http import require_http_methods
 from django.utils import timezone
 from .models import Food, Supplier, Ingredient, RecipeLine, Activity, Gate0File, Gate1File, Gate2File, Gate3File, STAGES
-from .workflow import context as gate_context, transition, GateAccessQuery, invalidate_approvals
+from .workflow import context as gate_context, transition, GateAccessQuery, invalidate_approvals, submission_form
 from .forms import SupplierForm, IngredientForm, Gate1LineForm, Gate1PackagingForm
 from .gate0 import Gate0Form, initial_brief, save_brief, FILE_SLOTS, file_slots, save_slot_file
 from .gate1 import Gate1Form, initial_brief as initial_gate1, save_brief as save_gate1, FILE_SLOTS as GATE1_FILE_SLOTS, file_slots as gate1_file_slots, save_slot_file as save_gate1_file
@@ -20,7 +20,7 @@ from .timing import record_transition,gate_timing
 from .pictures import ProcessPictureForm
 from .models import ProcessPicture
 from .db import write_transaction
-from .launch import checkpoint_cards,can_edit_checkpoint,checkpoint_slots,CheckpointForm,save_checkpoint,LaunchDecisionForm,save_launch_decision
+from .launch import checkpoint_cards,can_edit_checkpoint,checkpoint_slots,CheckpointForm,save_checkpoint,LaunchDecisionForm,save_launch_decision,LaunchDateForm
 
 @login_required
 def lessons(request):
@@ -105,11 +105,14 @@ def detail(request,pk):
         gate2form = Gate2Form(initial=initial_gate2(food),food=food)
         gate3form = Gate3Form(initial=initial_gate3(food),food=food)
         launch_decision_form=LaunchDecisionForm(food=food)
+        launch_date_form=LaunchDateForm(food=food)
+        for field in launch_date_form.fields.values(): field.disabled=not editable
         for field in launch_decision_form.fields.values(): field.disabled=not editable
         for field in gate3form.fields.values(): field.disabled = field.disabled or not editable
         for field in gate2form.fields.values(): field.disabled = field.disabled or not editable
         for field in gate1form.fields.values(): field.disabled = field.disabled or not editable
         for field in gate0form.fields.values(): field.disabled = field.disabled or not editable
+        submit_errors=[]
         def render_page(checkpoint_error=None):
             cards=checkpoint_cards(request.user,food)
             if not viewing_current:
@@ -122,7 +125,7 @@ def detail(request,pk):
                         card['form']=checkpoint_error['form']
                         for upload in card['upload_fields']:
                             upload['field']=card['form'][upload['field'].name]
-            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'pictures':food.pictures.all(),'picture_form':picture_form,'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,**rights})
+            return render(request,'detail.html',{'food':food,'timing':gate_timing(food),'pictures':food.pictures.all(),'picture_form':picture_form,'view_stage':view_stage,'view_stage_label':dict(STAGES)[view_stage],'viewing_current':viewing_current,'gate0form':gate0form,'gate1form':gate1form,'gate2form':gate2form,'gate3form':gate3form,'checkpoint_cards':cards,'launch_decision_form':launch_decision_form,'launch_date_form':launch_date_form,'gate3slots':gate3_file_slots(food),'gate2slots':gate2_file_slots(food),'gate1slots':gate1_file_slots(food),'gate0slots':file_slots(food),'stages':STAGES,'ingredient_form':ingredient_form,'packaging_form':packaging_form,'ingredient_unit_cost':food.unit_cost,'submit_errors':submit_errors,**rights})
         if request.method == 'POST':
             action = request.POST.get('action')
             if action == 'picture_upload':
@@ -160,6 +163,21 @@ def detail(request,pk):
                 if comment: Activity.objects.create(food=food,actor=request.user,text=comment[:2000])
             elif action in ['submit','qa_accept','approve','return','escalate']:
                 error = transition(request.user,food,action,request.POST.get('note','').strip()[:1000],role=request.POST.get('approval_role'))
+                checked = submission_form(food) if error and action=='submit' else None
+                if checked is not None and not checked.is_valid():
+                    # Show each missing value under its own field instead of one long notice.
+                    for name,field in checked.fields.items():
+                        field.disabled = field.disabled or not editable
+                        if name in checked.errors and getattr(field,'frontend_hidden',False):
+                            submit_errors.extend('%s: %s' % (field.label,item) for item in checked.errors[name])
+                    submit_errors.extend(checked.non_field_errors())
+                    submit_errors.extend('%s: %s' % (key,item) for key,errors in checked.errors.items() if key!='__all__' and key not in checked.fields for item in errors)
+                    if checked.errors: submit_errors.insert(0,'Заавал бөглөх талбаруудыг бөглөнө үү.')
+                    if food.stage=='gate0': gate0form=checked
+                    elif food.stage=='gate1': gate1form=checked
+                    elif food.stage=='gate2': gate2form=checked
+                    else: gate3form=checked
+                    return render_page()
                 if error: messages.error(request,error)
             elif action == 'checkpoint_save':
                 try: day=int(request.POST.get('day',''))
@@ -177,6 +195,13 @@ def detail(request,pk):
                             text='Launch GO / Day %s / %s' % (day,label),
                             attachment=uploaded,attachment_name=uploaded.name[:255],
                             attachment_stage='launch',attachment_slot=slot)
+            elif action == 'launch_date_save':
+                if food.stage!='launch' or not editable: return HttpResponseForbidden('Launch GO огноог засах эрхгүй байна.')
+                launch_date_form=LaunchDateForm(request.POST,food=food)
+                if not launch_date_form.is_valid(): return render_page()
+                food.market_launch_date=launch_date_form.cleaned_data['market_launch_date']
+                food.save(update_fields=['market_launch_date','updated'])
+                Activity.objects.create(food=food,actor=request.user,text='Launch GO / Бодитоор нэвтрүүлсэн огноо: '+(food.market_launch_date.isoformat() if food.market_launch_date else '—'))
             elif action == 'launch_decision_save':
                 if food.stage!='launch' or not editable: return HttpResponseForbidden('Launch GO шийдвэрийг засах эрхгүй байна.')
                 launch_decision_form=LaunchDecisionForm(request.POST,food=food)

@@ -7,7 +7,7 @@ services:
       - sh
       - -c
       - python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000 --noreload
-    environment:
+    environment: &app-environment
       DEBUG: "1"
       SECRET_KEY: "${SECRET_KEY:-local-development-only-cu-food}"
       ALLOWED_HOSTS: localhost,127.0.0.1
@@ -17,10 +17,32 @@ services:
       DB_HOST: db
       DB_PORT: "5432"
       DB_SSLMODE: disable
+      EMAIL_NOTIFICATIONS_ENABLED: "${EMAIL_NOTIFICATIONS_ENABLED:-0}"
+      APPLICATION_BASE_URL: "${APPLICATION_BASE_URL:-http://localhost:8000}"
+      EMAIL_BACKEND: "${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}"
+      EMAIL_HOST: "${EMAIL_HOST:-}"
+      EMAIL_PORT: "${EMAIL_PORT:-587}"
+      EMAIL_HOST_USER: "${EMAIL_HOST_USER:-}"
+      EMAIL_HOST_PASSWORD: "${EMAIL_HOST_PASSWORD:-}"
+      EMAIL_USE_TLS: "${EMAIL_USE_TLS:-1}"
+      EMAIL_USE_SSL: "${EMAIL_USE_SSL:-0}"
+      EMAIL_TIMEOUT: "${EMAIL_TIMEOUT:-10}"
+      DEFAULT_FROM_EMAIL: "${DEFAULT_FROM_EMAIL:-}"
     ports:
       - "127.0.0.1:${WEB_PORT:-8000}:8000"
     volumes:
       - media_data:/app/.store/media
+    depends_on:
+      db:
+        condition: service_healthy
+
+  email_worker:
+    build: .
+    profiles: ["email"]
+    init: true
+    restart: unless-stopped
+    command: ["python", "manage.py", "process_email_notifications", "--watch"]
+    environment: *app-environment
     depends_on:
       db:
         condition: service_healthy

@@ -34,18 +34,19 @@ class Gate3DecisionTests(TestCase):
         section=html.split('<fieldset class="gate0-identity gate3-decision"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Шийдвэр ба шилжүүлэлт</legend>',section)
         self.assertIn('<small><em>Цаашид юу хийх вэ?</em></small>',section)
-        positions=[section.index('class="field-number">6.%s</span>'%n) for n in range(1,7)]
+        positions=[section.index('class="field-number">6.%s</span>'%n) for n in range(1,14)]
         self.assertEqual(positions,sorted(positions))
         self.assertNotIn('3.11',html)
-        self.assertEqual(section.count('class="field-number">6.5</span>'),5)
+        for number in range(1,14):
+            self.assertEqual(section.count('class="field-number">6.%s</span>'%number),1)
         self.assertEqual(html.count('id="file-G3-F4"'),1)
         self.assertNotIn('id="file-G3-F3"',section)
         self.assertLess(html.index('class="gate0-identity gate3-lessons"'),html.index('class="gate0-identity gate3-decision"'))
         form=Gate3Form(food=self.food)
         self.assertEqual(list(form.fields['decision'].choices),[('','---------')]+DECISIONS)
-        for key in Gate3Form.handover_keys:
+        for number,key in enumerate(Gate3Form.handover_keys,2):
             self.assertTrue(form.fields[key].disabled)
-            self.assertEqual(form.fields[key].gate_number,'6.5')
+            self.assertEqual(form.fields[key].gate_number,'6.%s'%number)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
 
     def test_decision_required_for_review_but_partial_drafts_allowed(self):

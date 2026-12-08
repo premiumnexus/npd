@@ -35,13 +35,13 @@ class EvidenceRow(AttachmentRow):
 class CompetitorRow(AttachmentRow):
     product=forms.CharField(label='Бүтээгдэхүүн')
     price=forms.IntegerField(label='Үнэ (₮)',min_value=1)
-    weight_g=forms.DecimalField(label='Жин (г)',min_value=0,decimal_places=2,max_digits=12)
+    weight_g=forms.CharField(label='Хэмжих нэгж',max_length=100)
     file=forms.FileField(label='Жишиг бүтээгдэхүүний зураг, үнэ',required=False)
     attachment=forms.IntegerField(min_value=1,required=False,widget=forms.HiddenInput)
 
 class AnalogRow(AttachmentRow):
     sku=forms.CharField(label='SKU код')
-    units_per_store_day=forms.DecimalField(label='Ширхэг / дэлгүүр / өдөр (бодит)',min_value=0,decimal_places=2,max_digits=12)
+    units_per_store_day=forms.CharField(label='APSD',max_length=100)
     file=forms.FileField(label='Одоогийн SKU-ийн мэдээлэл (борлуулалт, гомдол, акт)',required=False)
     attachment=forms.IntegerField(min_value=1,required=False,widget=forms.HiddenInput)
 

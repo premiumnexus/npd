@@ -42,7 +42,9 @@ class Gate1MaterialSectionTests(TestCase):
         self.assertIn('name="%s-__prefix__-file"'%PREFIX,group)
         self.assertNotIn('id="file-G1-F4"',html)
         self.assertNotIn('class="required-star"',group)
-        self.assertLess(html.index('<legend>Амт ба хэрэглэгч</legend>'),html.index('<legend>Түүхий эд</legend>'))
+        sections=('Түүхий эд','Савлагаа','Жор ба өртөг','Амт ба хэрэглэгч','Үйлдвэрлэл','Хүнсний аюулгүй байдал ба хадгалалт','Нэвтрүүлэлтийн маркетинг')
+        positions=[html.index('<legend>%s</legend>'%section) for section in sections]
+        self.assertEqual(positions,sorted(positions))
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
         controls=MaterialControlParser();controls.feed(group)
         self.assertTrue(controls.controls)
@@ -77,7 +79,7 @@ class Gate1MaterialSectionTests(TestCase):
         for filename in ('a.pdf','b.pdf','updated-b.pdf'): self.assertIn(filename,html)
         download=self.client.get('/gate1/files/%s/'%replacement)
         self.assertEqual(b''.join(download.streaming_content),b'Updated specification B')
-        self.assertEqual(self.client.post(self.url,{'action':'gate1_save',PREFIX+'-TOTAL_FORMS':'0'}).status_code,403)
+        self.assertEqual(self.client.post(self.url,{'action':'gate1_save',PREFIX+'-TOTAL_FORMS':'0'}).status_code,302)
 
     def test_invalid_or_foreign_files_rejected_and_legacy_files_still_visible(self):
         old=save_slot_file(self.food,self.user,'G1-F4',SimpleUploadedFile('legacy.pdf',b'Legacy specification'))

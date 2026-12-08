@@ -6,9 +6,9 @@ from django.utils import timezone
 from .models import Gate0Option, Supplier
 from .gate0_rows import RowsField,EvidenceRow,CompetitorRow,AnalogRow,CannibalisationRow
 
-class DaypartChoiceField(forms.MultipleChoiceField):
+class StringListChoiceField(forms.MultipleChoiceField):
     def to_python(self, value):
-        # Existing briefs and older clients contain one daypart as a string.
+        # Existing briefs and older clients may contain one selection as a string.
         if isinstance(value, str) and value:
             value = [value]
         return super().to_python(value)
@@ -16,16 +16,17 @@ class DaypartChoiceField(forms.MultipleChoiceField):
 
 class Gate0Form(forms.Form):
     identity_keys = ('product_name', 'product_type', 'category', 'subcategory', 'product_role', 'planned_launch_date')
+    lto_keys = ('lto_start_date', 'lto_end_date')
     customer_keys = ('customer_segment', 'target_customer_occasion', 'daypart', 'evidence')
     pricing_keys = ('competitor_benchmark', 'target_shelf_price', 'vat_percent', 'cu_margin', 'vendor_rebate', 'vendor_margin', 'price_excl_vat', 'max_invoice_price', 'cu_total_margin', 'cogs_limit')
     sales_keys = ('analog_skus_sales_target', 'target_units_store_day', 'store_scope', 'store_cluster', 'store_count', 'cannibalisation', 'day45_writeoff_percent', 'day45_margin_percent')
-    supply_keys = ('producer', 'new_supplier', 'raw_materials_supply_risk', 'seasonal_price_swing', 'moq', 'first_capacity_check', 'capacity_units_day')
-    safety_keys = ('first_food_safety_risk', 'high_risk_inputs', 'shelf_life_hours', 'technical_risk_measure')
+    supply_keys = ('producer', 'new_supplier', 'raw_materials_supply_risk', 'seasonal_price_swing')
+    safety_keys = ()
     required_keys = identity_keys[:-1] + ('customer_segment', 'daypart', 'target_shelf_price', 'cu_margin', 'vendor_rebate', 'vendor_margin', 'target_units_store_day') + supply_keys[:3] + safety_keys[:2]
 
     @property
     def identity_fields(self):
-        return [self[key] for key in self.identity_keys]
+        return [self[key] for key in self.identity_keys[:-1] + self.lto_keys + self.identity_keys[-1:]]
 
     @property
     def customer_fields(self):
@@ -61,7 +62,7 @@ class Gate0Form(forms.Form):
 
     @property
     def remaining_fields(self):
-        return [field for field in self if field.name not in self.identity_keys + self.customer_keys + self.pricing_keys + self.sales_keys + self.supply_keys + self.safety_keys]
+        return [field for field in self if field.name not in self.identity_keys + self.lto_keys + self.customer_keys + self.pricing_keys + self.sales_keys + self.supply_keys + self.safety_keys]
 
     def __init__(self,*args,food=None,submission=False,**kwargs):
         super().__init__(*args,**kwargs)
@@ -104,8 +105,14 @@ class Gate0Form(forms.Form):
         add('improvement_reason','Юу өөрчлөх, яагаад өөрчлөх тайлбар','0.3',text())
         add('product_role','Бүтээгдэхүүний үүрэг','0.4',enum(choices('product_role'),required))
         self.fields['product_role'].help_text+=' Тайлан, шүүлтэд ашиглана. Ашгийн тооцоонд нөлөөлөхгүй.'
+        role=self.data.get('product_role') if self.is_bound else self.initial.get('product_role')
+        is_lto=str(role or '').strip().lower()=='lto'
+        for key,label,lto_number in [('lto_start_date','эхлэх','1.5.1'),('lto_end_date','дуусах','1.5.2')]:
+            add(key,label,lto_number,forms.DateField(required=False,widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date','data-lto-date':True})))
+            self.fields[key].frontend_hidden=not is_lto
+            self.fields[key].disabled=not is_lto
         add('customer_segment','Зорилтот хэрэглэгчийн сегмент','2.1',enum(choices('segment'),required))
-        add('daypart','Хэрэглээний үе','2.3',DaypartChoiceField(choices=[('morning','Өглөө'),('lunch','Өдөр'),('evening','Орой'),('late','Шөнө')],required=required,widget=forms.SelectMultiple(attrs={'data-multiselect':True})))
+        add('daypart','Хэрэглээний үе','2.3',StringListChoiceField(choices=[('morning','Өглөө'),('lunch','Өдөр'),('evening','Орой'),('late','Шөнө')],required=required,widget=forms.SelectMultiple(attrs={'data-multiselect':True})))
         add('target_customer_occasion','Зорилтот хэрэглэгч, хэрэглээний тайлбар','2.2',text())
         add('evidence','Нотолгоо','2.4',RowsField(EvidenceRow,required=False,complete=False))
         add('competitor_benchmark','Өрсөлдөгчийн жишиг','0.7',RowsField(CompetitorRow,required=False,complete=False))
@@ -114,7 +121,7 @@ class Gate0Form(forms.Form):
         self.fields['cu_margin'].help_text+=' НӨАТ-гүй тавиурын үнээс, rebate-ийн өмнө. SKU тутамд.'
         add('vendor_rebate','Rebate % (0 байж болно)','0.10',number(30,2,required))
         self.fields['vendor_rebate'].help_text+=' Нэхэмжлэхийн үнийн хувь. 0 байж болно. Нийлүүлэгчээс CU-д төлнө.'
-        add('producer','Үйлдвэрлэгч','0.11',enum([('central_foods','Central Foods')]+[('supplier:%s' % item.pk,item.name) for item in Supplier.objects.all()],required))
+        add('producer','Үйлдвэрлэгч','0.11',StringListChoiceField(choices=[('central_foods','Central Foods')]+[('supplier:%s' % item.pk,item.name) for item in Supplier.objects.all()],required=required,widget=forms.SelectMultiple(attrs={'data-multiselect':True})))
         add('vendor_margin','Нийлүүлэгчийн ашгийн хувь','0.12',number(60,2,required))
         self.fields['vendor_margin'].help_text+=' Rebate-ийн дараах цэвэр орлогоос. Хөдөлмөр, эрчим хүч, нэмэгдэл зардал, ашгийг багтаана.'
         from .target_costing import calculate, vat_rate
@@ -123,8 +130,8 @@ class Gate0Form(forms.Form):
         specs=[
             ('vat_percent','VAT / НӨАТ (%)','VAT','Удирдлагын тохиргоо',2),
             ('price_excl_vat','НӨАТ-гүй үнэ (₮)','C01','Зорилтот тавиурын үнэ (НӨАТ-тай, ₮) / (1 + VAT / НӨАТ (%) / 100)',0),
-            ('max_invoice_price','Нийлүүлэгчийн нэхэмжлэхийн дээд үнэ (₮)','C02','НӨАТ-гүй үнэ (₮) × (1 − CU-ийн ашгийн хувь / 100)',0),
-            ('cogs_limit','COGS-ийн дээд хязгаар (₮)','0.13','Нийлүүлэгчийн нэхэмжлэхийн дээд үнэ (₮) × (1 − Rebate (буцаан олголт) % / 100) × (1 − Нийлүүлэгчийн ашгийн хувь / 100)',0),
+            ('max_invoice_price','Нийлүүлэгчийн нийлүүлэх дээд үнэ(₮)','C02','НӨАТ-гүй үнэ (₮) × (1 − CU-ийн ашгийн хувь / 100)',0),
+            ('cogs_limit','COGS-ийн дээд хязгаар (₮)','0.13','Нийлүүлэгчийн нийлүүлэх дээд үнэ(₮) × (1 − Rebate (буцаан олголт) % / 100) × (1 − Нийлүүлэгчийн ашгийн хувь / 100)',0),
             ('cu_total_margin','Rebate орсон CU нийт ашгийн хувь (%)','C04','(1 − (1 − CU-ийн ашгийн хувь / 100) × (1 − Rebate (буцаан олголт) % / 100)) × 100',1),
         ]
         from decimal import ROUND_HALF_UP
@@ -146,13 +153,6 @@ class Gate0Form(forms.Form):
         add('raw_materials_supply_risk','Шинэ түүхий эд байгаа эсэх','0.17',enum(yesno,required))
         add('new_supplier','Шинэ нийлүүлэгч байгаа эсэх','0.17',enum(yesno,required))
         add('seasonal_price_swing','Улирлын үнийн хэлбэлзэл байгаа эсэх','0.17',enum(yesno,required))
-        add('moq','Захиалгын доод хэмжээ (MOQ)','0.17',number(None,2,required))
-        add('first_capacity_check','Нийлүүлэгчийн хүчин чадлын анхны үнэлгээ','5.6',enum([('available', 'Боломжтой'),('unavailable','Боломжгүй'),('conditional','Нөхцөлтэй')],required))
-        add('capacity_units_day','Нийлүүлэгчийн хүчин чадал (ширхэг/өдөр)','5.7',number(None,2,required))
-        add('first_food_safety_risk','Харшил үүсгэгч','0.19',forms.MultipleChoiceField(choices=choices('allergen'),required=False,widget=forms.CheckboxSelectMultiple))
-        add('high_risk_inputs','Өндөр эрсдэлтэй орц','0.19',forms.MultipleChoiceField(choices=choices('high_risk'),required=False,widget=forms.CheckboxSelectMultiple))
-        add('shelf_life_hours','Хадгалах хугацаа (цаг)','6.3',forms.IntegerField(min_value=1,required=False))
-        add('technical_risk_measure','Шинжилгээ, хэмжилтээр шалгах технологийн эрсдэл','0.20',text())
         add('day45_writeoff_percent','45 хоногийн акт %','4.7',number(100,1,required))
         add('day45_margin_percent','45 хоногийн актын дараах ашиг % (= 3.9 − 4.7)','4.8',forms.CharField(required=False,disabled=True,help_text='3.9 − 4.7'))
         from .target_costing import after_writeoff_margin
@@ -187,6 +187,12 @@ class Gate0Form(forms.Form):
 
     def clean(self):
         data=super().clean()
+        if str(data.get('product_role') or '').strip().lower()!='lto':
+            for key in self.lto_keys: data[key]=None
+        else:
+            start,end=data.get('lto_start_date'),data.get('lto_end_date')
+            if start and end and end<start:
+                self.add_error('lto_end_date','Дуусах огноо эхлэх огнооноос өмнө байж болохгүй.')
         first_evidence=next(iter(data.get('evidence') or []),{})
         from .models import Gate0File
         for key,slot in [('evidence','G0-F1'),('competitor_benchmark','G0-F2'),('analog_skus_sales_target','G0-F4')]:

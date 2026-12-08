@@ -8,11 +8,24 @@ from .models import Food, Supplier, Ingredient, RecipeLine, Activity, Gate0, Gat
 from .forms import LABELS
 from .models import TargetCostingSettings
 from .models import SharedDropdownOption
+from .models import EmailNotification
+
+
+@admin.register(EmailNotification)
+class EmailNotificationAdmin(admin.ModelAdmin):
+    list_display = ['id', 'event', 'recipient', 'sent_at', 'attempts', 'next_attempt_at', 'last_error']
+    list_filter = ['sent_at']
+    search_fields = ['recipient', 'subject']
+    readonly_fields = [field.name for field in EmailNotification._meta.fields]
+
+    def has_add_permission(self, request): return False
+    def has_delete_permission(self, request, obj=None): return False
+
 from .models import Gate0File, Gate1File, Gate2File, Gate3File
 from .models import (
-    GateDataArchive, Gate0ImprovementReason, Gate0Daypart, Gate0Allergen,
+    GateDataArchive, Gate0ImprovementReason, Gate0Daypart, Gate0Producer, Gate0Allergen,
     Gate0HighRiskInput, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation,
-    Gate1Material, Gate3LessonTag, Gate3ComplaintType, Gate3LessonRow, Gate3ImprovementAction,
+    Gate1Material, Gate1Allergen, Gate1HighRiskInput, Gate3LessonTag, Gate3ComplaintType, Gate3LessonRow, Gate3ImprovementAction,
 )
 @admin.register(TargetCostingSettings)
 class TargetCostingSettingsAdmin(admin.ModelAdmin):
@@ -124,8 +137,23 @@ class Gate0DaypartInline(OrderedGateInline):
     fields = ['position', 'value']
 
 
+class Gate0ProducerInline(OrderedGateInline):
+    model = Gate0Producer
+    fields = ['position', 'value']
+
+
 class Gate0AllergenInline(OrderedGateInline):
     model = Gate0Allergen
+    fields = ['position', 'value']
+
+
+class Gate1AllergenInline(OrderedGateInline):
+    model = Gate1Allergen
+    fields = ['position', 'value']
+
+
+class Gate1HighRiskInputInline(OrderedGateInline):
+    model = Gate1HighRiskInput
     fields = ['position', 'value']
 
 
@@ -215,7 +243,7 @@ class Gate0Admin(GateRecordAdmin):
     list_display = ['development_id_display', 'product_name', 'category', 'planned_launch_date']
     search_fields = GateRecordAdmin.search_fields + ['product_name', 'category']
     inlines = [
-        Gate0ImprovementReasonInline, Gate0DaypartInline, Gate0AllergenInline,
+        Gate0ImprovementReasonInline, Gate0DaypartInline, Gate0ProducerInline, Gate0AllergenInline,
         Gate0HighRiskInputInline, Gate0CompetitorInline, Gate0AnalogSKUInline,
         Gate0CannibalisationInline,
     ]
@@ -232,7 +260,7 @@ class Gate0Admin(GateRecordAdmin):
 @admin.register(Gate1)
 class Gate1Admin(GateRecordAdmin):
     list_display = ['development_id_display', 'development_name', 'recipe_version_internal_tasting', 'cogs_status']
-    inlines = [Gate1MaterialInline]
+    inlines = [Gate1MaterialInline, Gate1AllergenInline, Gate1HighRiskInputInline]
 
     def get_readonly_fields(self, request, obj=None):
         return super().get_readonly_fields(request, obj) + [

@@ -20,7 +20,7 @@ class Gate1ProductionTests(TestCase):
         ingredient=Ingredient.objects.create(name='Ingredient',supplier=supplier,unit='kg',price=1000)
         RecipeLine.objects.create(food=self.food,ingredient=ingredient,quantity='.1',yield_factor=1,unit_price=1000)
         self.url='/food/%s/'%self.food.pk
-        self.complete={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24'}
+        self.complete={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'test-pack','material_certificate':'yes','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
 
     def test_section_order_labels_numbers_and_conditional_stars(self):
         for constraint,visible,hidden in [('no',3,1),('yes',4,0)]:
@@ -30,16 +30,34 @@ class Gate1ProductionTests(TestCase):
             self.assertIn('<legend>Үйлдвэрлэл</legend>',group)
             self.assertIn('<small><em>Үйлдвэрт хийж чадах уу?</em></small>',group)
             self.assertLess(html.index('<legend>Түүхий эд</legend>'),html.index('<legend>Үйлдвэрлэл</legend>'))
-            positions=[group.index('class="field-number">4.%s</span>'%index) for index in range(1,5)]
+            positions=[group.index('class="field-number">4.%s</span>'%index) for index in range(1,7)]
             self.assertEqual(positions,sorted(positions))
             for key in Gate1Form.production_keys:
                 self.assertEqual(html.count('id="id_%s"'%key),1)
             self.assertIn('Gate 0 5.7-оос',group)
-            self.assertIn('Хязгаарлалт байгаа эсэх',group)
+            self.assertIn('Хяналтын эгзэгтэй цэг (CCP) байгаа эсэх',group)
+            self.assertIn('CCP-ийн тайлбар',group)
             self.assertNotIn('__add_option__',group)
             stars=RequiredStarParser();stars.feed(group)
             self.assertEqual((stars.visible,stars.hidden),(visible,hidden))
             forms=FormNestingParser();forms.feed(html);self.assertFalse(forms.nested)
+
+    def test_manufacturer_haccp_yes_no_saves_and_reloads(self):
+        field=Gate1Form(food=self.food).fields['manufacturer_haccp']
+        self.assertEqual(field.label,'Үйлдвэрлэгчид HACCP байгаа эсэх')
+        self.assertEqual(list(field.choices),[('','---------'),('yes','Тийм'),('no','Үгүй')])
+        self.assertFalse(field.required)
+        for value in ('yes','no',''):
+            response=self.client.post(self.url,{'action':'gate1_save','manufacturer_haccp':value})
+            self.assertEqual(response.status_code,302)
+            self.assertEqual(Gate1.objects.get(development=self.food).manufacturer_haccp,value)
+            response=self.client.get(self.url)
+            group=response.content.decode().split('<fieldset class="gate0-identity gate1-production"',1)[1].split('</fieldset>',1)[0]
+            self.assertIn('name="manufacturer_haccp"',group)
+            self.assertEqual(response.context['gate1form'].initial['manufacturer_haccp'],value)
+        form=Gate1Form({'manufacturer_haccp':'unexpected'},food=self.food)
+        self.assertFalse(form.is_valid())
+        self.assertIn('manufacturer_haccp',form.errors)
 
     def test_gate0_capacity_prefill_is_editable_and_requires_saving_to_confirm(self):
         Gate0.objects.create(development=self.food,capacity_units_day=600)
@@ -70,7 +88,7 @@ class Gate1ProductionTests(TestCase):
         self.assertTrue(Gate1Form({},food=self.food).is_valid())
         complete={**self.complete,'capacity_constraint':'yes','constraint_details':'Cooling bottleneck'}
         self.assertTrue(Gate1Form(complete,food=self.food,submission=True).is_valid())
-        for key in Gate1Form.production_keys:
+        for key in [key for key in Gate1Form.production_keys if key not in ('new_equipment_required','manufacturer_haccp')]:
             with self.subTest(field=key):
                 incomplete={**complete,key:''}
                 form=Gate1Form(incomplete,food=self.food,submission=True)

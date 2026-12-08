@@ -23,7 +23,7 @@ def gate2_upload_path(instance,filename):
 
 def gate3_upload_path(instance,filename):
     return 'activities/%s/%s%s' % (instance.development_id,uuid.uuid4().hex,PurePosixPath(filename).suffix[:20])
-STAGES = [('gate0','Gate 0 · Санаа ба танилцуулга'),('gate1','Gate 1 · Концепц ба жор'),('gate2','Gate 2 · Үйлдвэрлэл, нэвтрүүлэлтийн бэлэн байдал'),('launch','Launch GO · 7 / 14 дэх өдрийн хяналт'),('gate3','Gate 3 · 45 дахь өдрийн дүгнэлт')]
+STAGES = [('gate0','Gate 0 · Санаа ба танилцуулга'),('gate1','Gate 1 · Концепц ба жор'),('gate2','Gate 2 · Үйлдвэрлэл, нэвтрүүлэлтийн бэлэн байдал'),('launch','Launch GO · 7 / 14 / 30 дэх өдрийн хяналт'),('gate3','Gate 3 · 45 дахь өдрийн дүгнэлт')]
 from .workflow import SUBMITTERS
 ROLES = SUBMITTERS
 
@@ -132,6 +132,7 @@ class Food(models.Model):
     batch_units = models.PositiveIntegerField(default=100,validators=[MinValueValidator(1)])
     yield_percent = models.DecimalField(max_digits=5,decimal_places=2,default=100,validators=[MinValueValidator(Decimal('0.01')),MaxValueValidator(100)])
     packaging = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
+    label_price = models.DecimalField('Шошгын үнэ (₮)',max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
     labor = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
     overhead = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
     selling_price = models.DecimalField(max_digits=12,decimal_places=2,default=0,validators=NONNEGATIVE)
@@ -141,7 +142,7 @@ class Food(models.Model):
     @property
     def effective_units(self): return Decimal(self.batch_units)*self.yield_percent/100
     @property
-    def unit_cost(self): return self.ingredient_cost+self.packaging
+    def unit_cost(self): return self.ingredient_cost+self.packaging+self.label_price
     @property
     def margin(self): return (self.selling_price-self.unit_cost)/self.selling_price*100 if self.selling_price else 0
     @property
@@ -149,7 +150,7 @@ class Food(models.Model):
     @property
     def role_label(self):
         from .workflow import required_approval_roles
-        return 'All users · %s approvals required' % len(required_approval_roles(self.stage))
+        return 'Бүх хэрэглэгч · %s зөвшөөрөл шаардлагатай' % len(required_approval_roles(self.stage))
     def __str__(self): return self.name
 
 class LaunchDecision(models.Model):
@@ -171,7 +172,7 @@ class LaunchAction(models.Model):
 
 class LaunchCheckpoint(models.Model):
     development=models.ForeignKey(Food,on_delete=models.CASCADE,related_name='launch_checkpoints')
-    day=models.PositiveSmallIntegerField('Өдөр',choices=[(7,'Day 7'),(14,'Day 14')])
+    day=models.PositiveSmallIntegerField('Өдөр',choices=[(7,'Day 7'),(14,'Day 14'),(30,'Day 30')])
     checked_date=models.DateField('Шалгасан огноо',null=True,blank=True)
     sample_weight_g=models.DecimalField('Дээжийн жин (г)',max_digits=14,decimal_places=3,null=True,blank=True,validators=NONNEGATIVE)
     actual_writeoff_percent=models.DecimalField('Бодит акт %',max_digits=5,decimal_places=2,null=True,blank=True,validators=NONNEGATIVE+[MaxValueValidator(100)])
@@ -181,6 +182,7 @@ class LaunchCheckpoint(models.Model):
     within_tolerance=models.CharField('Зөвшөөрөх хүрээнд байгаа эсэх',max_length=3,blank=True,choices=[('yes','Тийм'),('no','Үгүй')])
     sales_snapshot=models.DecimalField('Борлуулалт (ширхэг / дэлгүүр / өдөр)',max_digits=14,decimal_places=2,null=True,blank=True,validators=NONNEGATIVE)
     complaints_count=models.PositiveIntegerField('Гомдлын тоо',null=True,blank=True)
+    nps_percent=models.DecimalField('Хэрэглэгчийн сэтгэл ханамжийн оноо (NPS, %)',max_digits=5,decimal_places=2,null=True,blank=True,validators=[MinValueValidator(-100),MaxValueValidator(100)])
     actor=models.ForeignKey(settings.AUTH_USER_MODEL,on_delete=models.PROTECT,null=True,blank=True)
     recorded_at=models.DateTimeField('Бүртгэсэн огноо',null=True,blank=True)
     class Meta:
@@ -196,9 +198,11 @@ class RecipeLine(models.Model):
     quantity = models.DecimalField(max_digits=12,decimal_places=3,validators=POSITIVE)
     unit_price = models.DecimalField(max_digits=14,decimal_places=2,validators=NONNEGATIVE)
     @property
-    def cost(self): return self.quantity/self.yield_factor*self.unit_price
+    def cost(self): return Decimal(self.quantity)*Decimal(self.unit_price)
     @property
-    def net_grams(self): return self.quantity*1000
+    def gross_grams(self): return self.quantity*1000
+    @property
+    def net_grams(self): return self.gross_grams
 
 class Activity(models.Model):
     food = models.ForeignKey(Food,on_delete=models.CASCADE,related_name='activities')
@@ -207,7 +211,7 @@ class Activity(models.Model):
     attachment = models.FileField(upload_to=activity_upload_path,blank=True)
     attachment_name = models.CharField(max_length=255,blank=True)
     attachment_stage = models.CharField(max_length=20,choices=STAGES,blank=True)
-    attachment_slot = models.CharField(max_length=8,blank=True,choices=[(key,key) for key in ['G0-F1','G0-F2','G0-F3','G0-F4']+['G1-F%s' % number for number in range(1,11)]+['G2-F%s' % number for number in range(1,14)]+['G3-F%s' % number for number in range(1,4)]+['L%sF%s' % (day,number) for day in [7,14] for number in range(1,9 if day==7 else 11)]])
+    attachment_slot = models.CharField(max_length=8,blank=True,choices=[(key,key) for key in ['G0-F1','G0-F2','G0-F3','G0-F4']+['G1-F%s' % number for number in range(1,11)]+['G2-F%s' % number for number in range(1,14)]+['G3-F%s' % number for number in range(1,4)]+['L%sF%s' % (day,number) for day in [7,14] for number in range(1,9 if day==7 else 11)]+['L30F11']])
     created = models.DateTimeField(auto_now_add=True)
     class Meta: ordering = ['-created']
 
@@ -378,8 +382,8 @@ class GateTransition(models.Model):
 
 from .gate_models import (
     Gate0, Gate1, Gate2, Gate3, GateDataArchive, Gate2Nutrition, Gate2MarketingChannel,
-    Gate0ImprovementReason, Gate0Daypart, Gate0Allergen, Gate0HighRiskInput,
-    Gate3LessonTag, Gate3LessonRow, Gate3ImprovementAction, Gate3ComplaintType, Gate0Evidence, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation, Gate1Material, Gate1Trial,
+    Gate0ImprovementReason, Gate0Daypart, Gate0Producer, Gate0Allergen, Gate0HighRiskInput, Gate1Allergen, Gate1HighRiskInput,
+    Gate3LessonTag, Gate3LessonRow, Gate3CauseRow, Gate3ImprovementAction, Gate3ComplaintType, Gate0Evidence, Gate0Competitor, Gate0AnalogSKU, Gate0Cannibalisation, Gate1Material, Gate1Trial,
 )
 
 
@@ -393,6 +397,22 @@ class GateApproval(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['food','stage','role'],name='unique_gate_approval_role')]
+
+
+class EmailNotification(models.Model):
+    event = models.ForeignKey(GateTransition, on_delete=models.CASCADE, related_name='email_notifications')
+    recipient = models.EmailField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    created_at = models.DateTimeField(default=timezone.now)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    attempts = models.PositiveIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(default=timezone.now, db_index=True)
+    last_error = models.CharField(max_length=100, blank=True)
+
+    class Meta:
+        ordering = ['pk']
+        constraints = [models.UniqueConstraint(fields=['event', 'recipient'], name='unique_event_email_recipient')]
 
 
 class ProcessPicture(models.Model):

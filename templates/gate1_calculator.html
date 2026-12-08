@@ -1,27 +1,29 @@
 {% load static gate_fields %}
-<section class="{% if recipe_layout or gate2_cost_layout %}recipe-block{% else %}panel padded{% endif %}" id="recipe-calculator" data-limit="{{ gate1form.initial.cogs_limit|default_if_none:'' }}" data-band="{{ gate1form.initial.amber_band }}" data-typed-cogs="{{ gate1form.initial.typed_cogs|default_if_none:'' }}">
+<section class="{% if recipe_layout or gate2_cost_layout %}recipe-block{% else %}panel padded{% endif %}" id="recipe-calculator" data-limit="{{ gate1form.initial.cogs_limit|default_if_none:'' }}" data-band="{{ gate1form.initial.amber_band }}" data-typed-cogs="{{ gate1form.initial.typed_cogs|default_if_none:'' }}" data-label-price="{{ food.label_price|stringformat:'.2f' }}">
   <h2>{% if recipe_layout %}1.4 · Жорын орц <span class="required-star" title="Заавал бөглөх" aria-label="Заавал бөглөх">*</span>{% else %}{{ recipe_section|default:'1.3' }} · Жорын COGS{% endif %}</h2>
-  <p>Орцын өртөг = нэг бүтээгдэхүүний цэвэр жин (г) / 1000 / орцын гарц × түүхий эдийн үнэ (₮ / кг).</p>
+  <p>Орцын өртөг = нэг бүтээгдэхүүний бохир жин (г) / 1000 × түүхий эдийн үнэ (₮ / кг).</p>
   <div class="tablewrap"><table>
-    <thead><tr><th>Орц / нийлүүлэгч</th><th>Цэвэр жин (г)</th><th>Гарц (0.01–1.00)</th><th>Үнэ (₮ / кг)</th><th>Орцын өртөг (₮)</th>{% if editable %}<th></th>{% endif %}</tr></thead>
-    <tbody>{% for line in food.lines.all %}<tr data-recipe-row data-quantity="{{ line.quantity|stringformat:'.6f' }}" data-yield="{{ line.yield_factor|stringformat:'.4f' }}" data-price="{{ line.unit_price|stringformat:'.2f' }}">
+    <thead><tr><th>Орц / нийлүүлэгч</th><th>Бохир жин (г)</th><th>Үнэ (₮ / кг)</th><th>Орцын өртөг (₮)</th>{% if editable %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for line in food.lines.all %}<tr data-recipe-row data-quantity="{{ line.quantity|stringformat:'.6f' }}" data-price="{{ line.unit_price|stringformat:'.2f' }}">
       <td>{{ line.ingredient.name }}<small>{{ line.ingredient.supplier }}</small></td>
       {% if editable %}
-      <td><input class="costing-input" form="recipe-line-{{ line.pk }}" name="net_grams" type="number" min="0" step="0.001" value="{{ line.net_grams|stringformat:'.3f' }}" aria-label="Цэвэр жин (г)"></td>
-      <td><input class="costing-input" form="recipe-line-{{ line.pk }}" name="yield_factor" type="number" min="0.01" max="1" step="0.0001" value="{{ line.yield_factor|stringformat:'.4f' }}" aria-label="Орцын гарц"></td>
+      <td><input class="costing-input" form="recipe-line-{{ line.pk }}" name="gross_grams" type="number" min="0" step="0.001" value="{{ line.gross_grams|stringformat:'.3f' }}" aria-label="Бохир жин (г)"></td>
       <td><input class="costing-input" form="recipe-line-{{ line.pk }}" name="unit_price" type="number" min="0" step="0.01" value="{{ line.unit_price|stringformat:'.2f' }}" aria-label="Үнэ (₮ / кг)"></td>
-      {% else %}<td>{{ line.net_grams }}</td><td>{{ line.yield_factor }}</td><td>{{ line.unit_price|floatformat:0 }}</td>{% endif %}
+      {% else %}<td>{{ line.gross_grams }}</td><td>{{ line.unit_price|floatformat:0 }}</td>{% endif %}
       <td class="costing-result" data-line-cost>{{ line.cost|floatformat:0 }}</td>
       {% if editable %}<td><form method="post" id="recipe-line-{{ line.pk }}">{% csrf_token %}<input type="hidden" name="line" value="{{ line.pk }}"><input type="hidden" name="ingredient" value="{{ line.ingredient_id }}"><button class="secondary" name="action" value="{{ recipe_stage|default:'gate1' }}_line_update">Хадгалах</button><button class="link" name="action" value="{{ recipe_stage|default:'gate1' }}_line_remove" formnovalidate>Хасах</button></form></td>{% endif %}
-    </tr>{% empty %}<tr><td colspan="6">Тооцоололд орц нэмээгүй байна.</td></tr>{% endfor %}</tbody>
+    </tr>{% empty %}<tr><td colspan="{% if editable %}5{% else %}4{% endif %}">Тооцоололд орц нэмээгүй байна.</td></tr>{% endfor %}</tbody>
   </table></div>
   {% if editable %}<form method="post" class="gate0-fields" data-option-food="{{ food.pk }}" data-recipe-add>{% csrf_token %}{{ ingredient_form.as_p }}<p>Орцын өртөг: <output data-new-line-cost>—</output></p><div><button class="secondary" name="action" value="{{ recipe_stage|default:'gate1' }}_line_add">Орц нэмэх</button></div></form>{% endif %}
   {% if gate2_cost_layout %}{% include 'gate0_field.html' with form=gate2form field=gate2form.recipe_change_reason form_id='gate2-brief-form' %}{% endif %}
-  {% if recipe_layout %}<div class="gate0-field"><label for="gate1-packaging-cost"><span class="field-number">1.5</span> Нэгжийн сав баглаа боодлын зардал (₮)</label><input id="gate1-packaging-cost" name="packaging" type="number" value="{{ food.packaging|stringformat:'.2f' }}" readonly class="costing-result"><small>5.2 Нэгжийн үнэ-ээс автоматаар тооцно.</small></div>
+  {% if recipe_layout %}<div class="gate0-fields"><div class="gate0-field"><label for="gate1-packaging-cost"><span class="field-number">1.5</span> Нэгжийн сав баглаа боодлын зардал (₮)</label><input id="gate1-packaging-cost" name="packaging" type="number" value="{{ food.packaging|stringformat:'.2f' }}" readonly class="costing-result"><small>5.2 Нэгжийн үнэ-ээс автоматаар тооцно.</small></div>
+    {% include 'gate0_field.html' with form=gate1form field=gate1form.label_price form_id='gate1-brief-form' %}
+  </div>
   {% elif editable %}<form method="post">{% csrf_token %}{% if gate2_cost_layout %}<span class="field-number">2.3</span>{% endif %}{{ packaging_form.as_p }}<button class="secondary" name="action" value="{{ recipe_stage|default:'gate1' }}_packaging_save">Савлагааны зардал хадгалах</button></form>
   {% else %}<p>{% if recipe_layout %}<span class="field-number">1.5</span>{% endif %}Нэгжийн сав баглаа боодлын зардал (₮): <span data-packaging="{{ food.packaging|stringformat:'.2f' }}">₮{{ food.packaging|floatformat:0 }}</span></p>{% endif %}
+  {% if not recipe_layout %}<p>Шошгын үнэ (₮): ₮{{ food.label_price|floatformat:0 }}</p>{% endif %}
   <div class="costcard">
-    <div>{% if gate2_cost_layout %}2.4 · Эцсийн COGS{% elif recipe_layout %}1.6 · Тооцоолсон COGS = орц + савлагаа{% else %}{{ recipe_section|default:'1.3' }} · Жорын COGS = орцын өртгийн нийлбэр + нэгжийн савлагаа{% endif %}</div><div class="bigcost" data-recipe-total>₮{{ food.unit_cost|floatformat:0 }}</div>
+    <div>{% if gate2_cost_layout %}2.4 · Эцсийн COGS{% elif recipe_layout %}1.6 · Тооцоолсон COGS = орц + савлагаа + шошгын үнэ{% else %}{{ recipe_section|default:'1.3' }} · Жорын COGS = орцын өртгийн нийлбэр + нэгжийн савлагаа + шошгын үнэ{% endif %}</div><div class="bigcost" data-recipe-total>₮{{ food.unit_cost|floatformat:0 }}</div>
     <p>{% if gate2_cost_layout %}2.5 · {% elif recipe_layout %}1.7 · {% endif %}Gate 0 COGS хязгаар{% if recipe_layout %} (Gate 0 3.10-аас){% endif %}: ₮{{ gate1form.initial.cogs_limit|floatformat:0|default:'—' }}</p>
     <p>{% if gate2_cost_layout %}2.6 · {% elif recipe_layout %}1.8 · {% endif %}COGS зөрүү (%) = (Жорын COGS / Gate 0 COGS хязгаар − 1) × 100: <strong data-recipe-gap>{{ gate1form.initial.cogs_gap_percent|floatformat:1|default:'—' }}</strong></p>
     <p hidden>Amber босго: {{ gate1form.initial.amber_band }}% · Green ≤ 0% · Amber ≤ босго · Red &gt; босго</p>
@@ -45,4 +47,8 @@
     {% include 'gate0_fields.html' with form=gate1form fields=cogs_fields form_id='gate1-brief-form' hide_form_messages=True %}
   {% endif %}
 </section>
-<script src="{% static 'gate1-calculator.js' %}?v=gate2-cost-4" defer></script>
+<script src="{% static 'gate1-calculator.js' %}?v=gross-weight-1" defer></script>
+{% if recipe_layout %}
+<link rel="stylesheet" href="{% static 'searchable-select.css' %}?v=1">
+<script src="{% static 'searchable-select.js' %}?v=1" defer></script>
+{% endif %}

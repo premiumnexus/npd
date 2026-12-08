@@ -24,7 +24,7 @@ class Gate1PackagingTests(TestCase):
         ingredient=Ingredient.objects.create(name='Ingredient',supplier=supplier,unit='kg',price=1000)
         RecipeLine.objects.create(food=self.food,ingredient=ingredient,quantity='.1',yield_factor=1,unit_price=1000)
         self.url='/food/%s/'%self.food.pk
-        self.complete={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'box','material_certificate':'no','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24'}
+        self.complete={'taster_count':'5','tasting_score':'4','capacity_equipment_fit':'Line A','capacity_units_day':'500','capacity_constraint':'no','packaging_label_concept':'box','material_certificate':'no','qa_requirements_issued':'yes','process_flow_ccp_issued':'yes','fridge_check_72h':'pass','tested_in_actual_packaging':'yes','fridge_check_date':'2026-11-24','first_food_safety_risk':['milk'],'high_risk_inputs':['rice']}
 
     def test_section_numbering_dropdowns_file_and_removed_old_type(self):
         response=self.client.get(self.url);html=response.content.decode()
@@ -35,12 +35,43 @@ class Gate1PackagingTests(TestCase):
         self.assertEqual(html.count('id="id_packaging_label_concept"'),1)
         self.assertEqual(html.count('id="file-G1-F7"'),1)
         self.assertIn('id="file-G1-F7"',group)
-        for number in range(1,8): self.assertIn('class="field-number">5.%s</span>'%number,group)
+        for number in range(1,9): self.assertIn('class="field-number">5.%s</span>'%number,group)
         for name in ('pack_material','pack_size'):
             field=response.context['gate1form'][name]
             self.assertIn('<select',str(field));self.assertIn('__add_option__',str(field))
         self.assertIn('id="gate1-packaging-cost"',html)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
+
+    def test_packaging_dimensions_and_capacity_save_and_reload(self):
+        keys=Gate1Form.packaging_dimension_keys
+        cases=[{'pack_length_mm':'120.5','pack_width_mm':'80','pack_height_mm':'40'}, {'pack_capacity_ml':'250.5'}, {}]
+        for values in cases:
+            with self.subTest(values=values):
+                response=self.client.post(self.url,{'action':'gate1_save',**values})
+                self.assertEqual(response.status_code,302)
+                gate=Gate1.objects.get(development=self.food)
+                response=self.client.get(self.url)
+                html=response.content.decode()
+                group=html.split('<div class="gate1-packaging-dimensions"',1)[1].split('</section>',1)[0]
+                self.assertIn('Савлагааны хэмжээ: урт × өргөн × өндөр (мм) эсвэл багтаамж (мл)',group)
+                for key in keys:
+                    expected=Decimal(values[key]) if key in values else None
+                    self.assertEqual(getattr(gate,key),expected)
+                    self.assertEqual(html.count('id="id_%s"'%key),1)
+                    self.assertIn('name="%s"'%key,group)
+                    field=response.context['gate1form'][key]
+                    self.assertEqual(field.value() is None,expected is None)
+                    if expected is not None: self.assertEqual(Decimal(field.value()),expected)
+                    attributes=group.split('name="%s"'%key,1)[1].split('>',1)[0]
+                    self.assertIn('form="gate1-brief-form"',attributes)
+
+    def test_packaging_measurements_reject_nonpositive_and_invalid_values(self):
+        for key in Gate1Form.packaging_dimension_keys:
+            for value in ('-1','0','not a number'):
+                with self.subTest(field=key,value=value):
+                    form=Gate1Form({key:value},food=self.food)
+                    self.assertFalse(form.is_valid())
+                    self.assertIn(key,form.errors)
 
     def test_unit_price_updates_canonical_packaging_cost_and_cogs(self):
         response=self.client.post(self.url,{'action':'gate1_save',**self.complete,'packaging_unit_price':'250.50',
@@ -67,6 +98,7 @@ class Gate1PackagingTests(TestCase):
             self.assertTrue(Gate1Form(data,food=self.food).is_valid())
             form=Gate1Form(data,food=self.food,submission=True)
             self.assertFalse(form.is_valid());self.assertIn(key,form.errors)
+
             self.food.review_status='draft';self.food.save();save_brief(self.food,data)
             self.client.post(self.url,{'action':'submit'})
             self.food.refresh_from_db();self.assertEqual(self.food.review_status,'draft')
@@ -85,6 +117,40 @@ class Gate1PackagingTests(TestCase):
         for data,key in [({'packaging_unit_price':'-1'},'packaging_unit_price'),({'packaging_lead_days':'-1'},'packaging_lead_days')]:
             form=Gate1Form(data,food=self.food)
             self.assertFalse(form.is_valid());self.assertIn(key,form.errors)
+
+    def test_label_price_saves_reloads_and_flows_into_gate2_cogs(self):
+        from .gate2_typed import derived_values
+        response=self.client.post(self.url,{'action':'gate1_save','packaging_unit_price':'250.50','label_price':'35.25'})
+        self.assertEqual(response.status_code,302)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.label_price,Decimal('35.25'))
+        self.assertEqual(self.food.unit_cost,Decimal('385.75'))
+        self.assertEqual(Gate1.objects.get(development=self.food).estimated_cogs_vs_limit,Decimal('385.75'))
+        self.assertEqual(derived_values(self.food,None,None)['final_cogs_invoice_price'],Decimal('385.75'))
+        page=self.client.get(self.url)
+        html=page.content.decode()
+        self.assertEqual(Decimal(page.context['gate1form']['label_price'].value()),Decimal('35.25'))
+        group=html.split('<div class="gate0-fields"><div class="gate0-field"><label for="gate1-packaging-cost">',1)[1].split('<div class="costcard">',1)[0]
+        self.assertIn('name="label_price"',group)
+        self.assertIn('form="gate1-brief-form"',group)
+        self.assertContains(page,'1.6 · Тооцоолсон COGS = орц + савлагаа + шошгын үнэ')
+        # Partial saves from existing clients retain the label cost; blank clears it.
+        self.assertEqual(self.client.post(self.url,{'action':'gate1_save','packaging_unit_price':'100'}).status_code,302)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.label_price,Decimal('35.25'))
+        self.assertEqual(self.food.unit_cost,Decimal('235.25'))
+        self.assertEqual(self.client.post(self.url,{'action':'gate1_save','label_price':''}).status_code,302)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.label_price,0)
+
+    def test_invalid_label_price_is_rejected_without_changing_saved_cost(self):
+        for value in ('-1','not a number','NaN','12.345'):
+            with self.subTest(value=value):
+                response=self.client.post(self.url,{'action':'gate1_save','label_price':value})
+                self.assertEqual(response.status_code,200)
+                self.assertIn('label_price',response.context['gate1form'].errors)
+                self.food.refresh_from_db()
+                self.assertEqual(self.food.label_price,0)
 
     def test_existing_material_size_text_and_mockup_history_are_preserved(self):
         save_brief(self.food,{'pack_material':'Legacy material','pack_size':'Legacy size'})

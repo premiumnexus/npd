@@ -1,14 +1,24 @@
 {% load static l10n %}
 <script src="{% static 'launch-checkpoints.js' %}?v=day14-fields-4" defer></script>
 <section class="panel padded">
-  <h2>Launch GO · Нэвтрүүлэлтийн хяналт</h2>
-  {% if food.launched_at %}<p>Нэвтрүүлсэн: {{ food.launched_at|date:'Y-m-d H:i' }}</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <div class="gate0-field">
+      <label for="{{ launch_date_form.market_launch_date.id_for_label }}">{{ launch_date_form.market_launch_date.label }}</label>
+      {{ launch_date_form.market_launch_date }}{{ launch_date_form.market_launch_date.errors }}
+    </div>
+    {% if editable %}<button class="secondary" name="action" value="launch_date_save">Хадгалах</button>{% endif %}
+  </form>
 </section>
+{% if food.launched_at %}
+<section class="panel padded">
+  <p>Нэвтрүүлсэн: {{ food.launched_at|date:'Y-m-d H:i' }}</p>
+</section>
+{% endif %}
 {% for checkpoint in checkpoint_cards %}
 <section class="panel padded">
   <h2>Day {{ checkpoint.day }} – {{ checkpoint.day }} {% if checkpoint.day == 7 %}дахь{% else %}дэх{% endif %} өдрийн шалгалт</h2>
   {% if checkpoint.day == 7 %}<small><em>Төлөвлөгөөний дагуу эхэлж байна уу?</em></small>{% else %}<p>Хариуцах баг: Хүнсний технологич, FF төлөвлөлт, QA.</p>{% endif %}
-  {% if not checkpoint.editable %}<p>Зөвхөн харах боломжтой.</p>{% endif %}
   <details class="checkpoint-baseline"><summary>Gate 2 (2.10) · Харьцуулах чанарын шалгуур</summary>
     <dl><dt>Зорилтот жин</dt><dd>{{ checkpoint.baseline.quality_tolerance_baseline|default:'—' }} г</dd><dt>Жингийн зөвшөөрөх хүрээ</dt><dd>{{ checkpoint.baseline.quality_weight_min|default:'—' }} – {{ checkpoint.baseline.quality_weight_max|default:'—' }} г</dd><dt>Чанарын стандарт</dt><dd>{% for item in checkpoint.quality_standards %}<a class="attachment-link" href="{% url 'download_attachment' item.pk %}">{{ item.attachment_name }}</a>{% empty %}—{% endfor %}</dd></dl>
   </details>

@@ -29,11 +29,16 @@ def prior_status_issue(food):
     return False
 
 
+class CauseRow(forms.Form):
+    cause=forms.CharField(label='Шалтгаан',widget=forms.Textarea(attrs={'rows':2}))
+    evidence=forms.CharField(label='нотолгоо',widget=forms.Textarea(attrs={'rows':2}))
+
+
 class LessonRow(forms.Form):
     kind=forms.ChoiceField(label='Төрөл',choices=[('','---------')]+LESSON_KINDS)
     what=forms.CharField(label='Юу',widget=forms.Textarea(attrs={'rows':2}))
     why=forms.CharField(label='Яагаад',widget=forms.Textarea(attrs={'rows':2}))
-    tag=forms.ChoiceField(label='Шошго',choices=[('','---------')]+LESSON_TAGS)
+    tag=forms.ChoiceField(label='Түлхүүр үг',choices=[('','---------')]+LESSON_TAGS)
 
 
 class ImprovementActionRow(forms.Form):
@@ -58,7 +63,7 @@ def derived_values(food,data):
         try: return value if isinstance(value,date) else date.fromisoformat(str(value))
         except (ValueError,TypeError): return None
     planned=date_value(original.get('planned_launch_date'))
-    actual=date_value(launch.get('launch_date'))
+    actual=date_value(food.market_launch_date) if food else None
     late=max(0,(actual-planned).days) if planned and actual else None
     result={
         'planned_vs_actual_launch_date':str(planned) if planned else '',
@@ -66,10 +71,10 @@ def derived_values(food,data):
         'launch_days_late':late,
         'launch_delay_reason':launch.get('launch_date_change_reason') or '',
     }
-    front_margin=decimal(launch.get('front_margin_percent'))
-    gate2_cogs=decimal(launch.get('final_cogs_invoice_price'))
-    result['margin_after_writeoff']=((front_margin-gate2_cogs).quantize(Decimal('0.01'))
-                                     if front_margin is not None and gate2_cogs is not None else None)
+    total_margin=decimal(original.get('cu_total_margin'))
+    writeoff=decimal(data.get('writeoff_percent_of_cost'))
+    from .target_costing import after_writeoff_margin
+    result['margin_after_writeoff']=after_writeoff_margin(total_margin,writeoff)
     has_promotion=launch.get('marketing_has_promotion')=='yes'
     promotion_cost=decimal(launch.get('marketing_budget')) if has_promotion else None
     promotion_profit=decimal(data.get('promotion_incremental_profit'))
@@ -120,13 +125,13 @@ def derived_values(food,data):
 class Gate3Form(forms.Form):
     timing_keys=('planned_vs_actual_launch_date','actual_launch_date','launch_days_late','launch_delay_reason')
     sales_keys=('sales_vs_target','sales_target','sales_performance','writeoff_percent_of_cost',
-                'writeoff_target','margin_after_writeoff','margin_target','availability')
+                'writeoff_target','margin_after_writeoff','margin_target','availability','actual_store_count')
     quality_keys=('sample_results','complaints','complaint_types','complaints_closed','customer_comments')
     promotion_keys=('promotion_cost','promotion_incremental_profit','promotion_roi')
-    lesson_keys=('root_cause','root_cause_evidence','lesson_rows')
+    lesson_keys=('root_cause','root_cause_evidence','lesson_rows','cause_rows')
     handover_keys=('handover_final_cogs','handover_technology_document','handover_label','handover_marketing_plan','handover_pack_complete')
-    decision_keys=('decision','expansion_store_count','expansion_date','improvement_actions',
-                   'discontinue_date','remaining_stock_plan')+handover_keys+('handover_package',)
+    decision_keys=('decision',)+handover_keys+('expansion_store_count','expansion_date','improvement_actions',
+                   'discontinue_date','remaining_stock_plan','handover_package')
     decision_groups={'expand':('expansion_store_count','expansion_date'),
                      'improve':('improvement_actions',),
                      'remove':('discontinue_date','remaining_stock_plan'),
@@ -140,6 +145,15 @@ class Gate3Form(forms.Form):
 
     @property
     def quality_fields(self): return [self[key] for key in self.quality_keys]
+
+    @property
+    def launch_nps_summary(self):
+        scores={row.day:row.nps_percent for row in self.food.launch_checkpoints.all()} if self.food else {}
+        rows=[{'day':day,'source':'%s.10'%index,'score':scores.get(day)}
+              for index,day in enumerate((7,14,30),1)]
+        values=[row['score'] for row in rows if row['score'] is not None]
+        return {'rows':rows,'count':len(values),
+                'average':sum(values,Decimal(0))/len(values) if values else None}
 
     @property
     def promotion_fields(self): return [self[key] for key in self.promotion_keys] if self.has_promotion else []
@@ -174,7 +188,7 @@ class Gate3Form(forms.Form):
         def readonly(): return forms.CharField(disabled=True)
         yesno=[('yes','Тийм'),('no','Үгүй')]
         add('planned_vs_actual_launch_date','Төлөвлөсөн огноо (Gate 0 1.6-аас)','1.1',readonly())
-        add('actual_launch_date','Нэвтрүүлсэн огноо (Gate 2 5.1-ээс)','1.2',readonly())
+        add('actual_launch_date','Нэвтрүүлсэн огноо (Launch GO Бодитоор нэвтрүүлсэн огноо-оос)','1.2',readonly())
         add('launch_days_late','Хоцорсон хоног','1.3',readonly())
         add('launch_delay_reason','Хоцорсон шалтгаан (Gate 2 5.4-өөс)','1.4',forms.CharField(disabled=True,widget=forms.Textarea(attrs={'rows':2})))
         add('sales_vs_target','45 хоногийн бодит APSD','2.1',number())
@@ -183,11 +197,15 @@ class Gate3Form(forms.Form):
         self.fields['sales_performance'].help_text+=' Ногоон ≥100%, Шар ≥80% ба <100%, Улаан <80%. Зөрүү = бодит − зорилт.'
         add('writeoff_percent_of_cost','45 хоногийн бодит акт %','2.4',number(0,100))
         add('writeoff_target','Акт зорилт (Gate 2 7.2-оос)','2.5',readonly())
-        add('margin_after_writeoff','Бодит актын дараах ашиг % (= Gate 2 2.8 − Gate 2 2.4)','2.6',readonly())
-        self.fields['margin_after_writeoff'].help_text+=' Автоматаар тооцоолно: Gate 2 2.8 − Gate 2 2.4.'
+        add('margin_after_writeoff','Бодит актын дараах ашиг % (= Gate 0 3.9 − Gate 3 2.4)','2.6',readonly())
+        self.fields['margin_after_writeoff'].help_text+=' Автоматаар тооцоолно: Gate 0 3.9 − Gate 3 2.4.'
+        from .gate0 import initial_brief as gate0_data
+        total_margin=gate0_data(food).get('cu_total_margin') if food else None
+        self.fields['margin_after_writeoff'].widget.attrs['data-total-margin']=str(total_margin) if total_margin is not None else ''
         add('margin_target','Ашгийн зорилт (Gate 2 7.3-аас)','2.7',readonly())
-        add('availability','Бараагүй байсан дэлгүүр-хоног (%)','2.8',number(0,100))
+        add('availability','Бараагүй байсан дэлгүүр-хоног (%)','2.8',forms.CharField(max_length=200))
         self.fields['availability'].help_text+=' Энэ нь бараа тасарсан дэлгүүр-хоногийн хувь юм.'
+        add('actual_store_count','Хамрагдсан дэлгүүрийн бодит тоо','2.9',forms.IntegerField(min_value=0,max_value=2147483647))
         add('sample_results','Day 7 ба Day 14 дээжийн үр дүн','3.1',forms.CharField(disabled=True,widget=forms.Textarea(attrs={'rows':2})))
         self.fields['sample_results'].help_text+=' Launch GO хяналтын цэгээс автоматаар авна.'
         add('complaints','Гомдлын тоо (нэвтрүүлснээс хойш 45 хоног)','3.2',forms.IntegerField(min_value=0))
@@ -205,17 +223,18 @@ class Gate3Form(forms.Form):
         add('root_cause_evidence','Шалтгааны нотолгоо','5.2',text())
         add('lesson_rows','Сургамж (мөр): төрөл · юу · яагаад · шошго','5.3',RowsField(LessonRow,minimum=1 if submission else 0,complete=submission))
         self.fields['lesson_rows'].gate_required=True
+        add('cause_rows','Шалтгаан','5.4',RowsField(CauseRow,required=False,complete=submission))
         add('decision','Шийдвэр','6.1',enum(DECISIONS))
         self.fields['decision'].gate_required=True
         self.fields['decision'].required=submission
-        add('expansion_store_count','Өргөжүүлэх бол: шинэ дэлгүүрийн тоо','6.2',forms.IntegerField(min_value=1,max_value=2147483647))
-        add('expansion_date','Өргөжүүлэх огноо','6.2',forms.DateField(widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})))
-        add('improvement_actions','Сайжруулах бол: арга хэмжээ (мөр: юу · хэн · хэзээ)','6.3',RowsField(ImprovementActionRow,minimum=1 if submission and decision=='improve' else 0,complete=submission and decision=='improve'))
-        add('discontinue_date','Хасах бол: зогсоох огноо','6.4',forms.DateField(widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})))
-        add('remaining_stock_plan','Үлдэгдэл түүхий эд ба савлагааны төлөвлөгөө','6.4',text())
+        add('expansion_store_count','Өргөжүүлэх бол: шинэ дэлгүүрийн тоо','6.7',forms.IntegerField(min_value=1,max_value=2147483647))
+        add('expansion_date','Өргөжүүлэх огноо','6.8',forms.DateField(widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})))
+        add('improvement_actions','Сайжруулах бол: арга хэмжээ (мөр: юу · хэн · хэзээ)','6.9',RowsField(ImprovementActionRow,minimum=1 if submission and decision=='improve' else 0,complete=submission and decision=='improve'))
+        add('discontinue_date','Хасах бол: зогсоох огноо','6.10',forms.DateField(widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'})))
+        add('remaining_stock_plan','Үлдэгдэл түүхий эд ба савлагааны төлөвлөгөө','6.11',text())
         for key,label in [('handover_final_cogs','Эцсийн COGS байгаа эсэх'),('handover_technology_document','Технологи шилжүүлэх баримт байгаа эсэх'),('handover_label','Шошго байгаа эсэх'),('handover_marketing_plan','Маркетингийн төлөвлөгөө байгаа эсэх'),('handover_pack_complete','Handover багц бүрэн эсэх')]:
-            add(key,label,'6.5',enum(yesno,True))
-        add('handover_package','Шилжүүлэлтийн багц (журмын №13 маягт)','6.6',text())
+            add(key,label,'6.%s'%(self.handover_keys.index(key)+2),enum(yesno,True))
+        add('handover_package','Шилжүүлэлтийн багц (журмын №13 маягт)','6.12',text())
         from .dropdown_options import apply_options
         apply_options(self, 'gate3')
         # This dropdown is restricted to the six specified complaint categories.
@@ -280,7 +299,7 @@ class Gate3Form(forms.Form):
                     data[key]=self.initial.get(key,[] if key=='improvement_actions' else None)
         if self.submission and decision in ('expand','continue','improve'):
             if not self.food or not self.food.gate3_files.filter(slot_code='G3-F4').exclude(file='').exists():
-                self.add_error(None,'6.6 Шилжүүлэлтийн багцын файл (журмын №13 маягт) заавал хавсаргана уу.')
+                self.add_error(None,'6.13 Шилжүүлэлтийн багцын файл (журмын №13 маягт) заавал хавсаргана уу.')
         return data
 
     @property

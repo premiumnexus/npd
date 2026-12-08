@@ -3,6 +3,16 @@ from django import forms
 from django.utils import timezone
 from .gate0_rows import RowsField
 
+CHECKPOINT_DAYS=(7,14,30)
+
+
+class LaunchDateForm(forms.Form):
+    market_launch_date=forms.DateField(label='Бодитоор нэвтрүүлсэн огноо',required=False,
+        widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date'}))
+
+    def __init__(self,*args,food,**kwargs):
+        super().__init__(*args,initial={'market_launch_date':food.market_launch_date},**kwargs)
+
 
 class LaunchActionRow(forms.Form):
     what=forms.CharField(label='Юу',widget=forms.Textarea(attrs={'rows':2}))
@@ -21,10 +31,10 @@ class LaunchDecisionForm(forms.Form):
         kwargs.setdefault('auto_id','id_launch_%s')
         super().__init__(*args,initial=initial,**kwargs)
         self.fields['decision']=forms.ChoiceField(label='Шийдвэр',choices=[('','---------'),('continue','Үргэлжлүүлэх'),('fix','Засах'),('stop','Зогсоох')])
-        self.fields['decision'].gate_number='3.1'
+        self.fields['decision'].gate_number='4.1'
         self.fields['decision'].gate_required=True
         self.fields['decision_actions']=RowsField(LaunchActionRow,complete=True,required=False,label='Арга хэмжээ (мөр): юу · хэн · хэзээ')
-        self.fields['decision_actions'].gate_number='3.2'
+        self.fields['decision_actions'].gate_number='4.2'
 
 
 def save_launch_decision(food,user,form):
@@ -42,12 +52,13 @@ def validate_launch_decision(food):
     return LaunchDecisionForm(data,food=food)
 
 def can_edit_checkpoint(user,food,day,now=None):
-    return bool(user.is_authenticated and day in (7,14) and food.stage=='launch' and not food.completed)
+    return bool(user.is_authenticated and day in CHECKPOINT_DAYS and food.stage=='launch' and not food.completed)
 
 
 REPORT_SLOTS={
     7:('L7F8','report','Чанарын шалгалтын тайлан, зураг (файл)'),
     14:('L14F10','report','Чанарын шалгалтын тайлан, зураг (файл)'),
+    30:('L30F11','report','Чанарын шалгалтын тайлан, зураг (файл)'),
 }
 
 def checkpoint_slots(day):
@@ -77,7 +88,7 @@ class CheckpointForm(forms.Form):
     def __init__(self,*args,day,food=None,user=None,now=None,submission=False,**kwargs):
         from .models import LaunchCheckpoint
         from .gate2 import initial_brief,Gate2Form
-        if day not in [7,14]: raise ValueError('Only Day 7 and Day 14 checkpoints accept entries.')
+        if day not in CHECKPOINT_DAYS: raise ValueError('Only Day 7, Day 14 and Day 30 checkpoints accept entries.')
         kwargs.setdefault('auto_id','id_day%s_%%s'%day)
         saved=LaunchCheckpoint.objects.filter(development=food,day=day).first() if food else None
         initial={
@@ -86,6 +97,7 @@ class CheckpointForm(forms.Form):
             'actual_apsd':saved.sales_snapshot if saved else None,
             'action_plan':saved.action_plan if saved else '',
             'complaints_count':saved.complaints_count if saved else None,
+            'nps_percent':saved.nps_percent if saved else None,
             'sample_weight_g':saved.sample_weight_g if saved else None,
             'actual_writeoff_percent':saved.actual_writeoff_percent if saved else None,
             'promotion_period':saved.promotion_period if saved else '',
@@ -112,7 +124,7 @@ class CheckpointForm(forms.Form):
         self.fields['actual_apsd']=forms.DecimalField(label='Бодит APSD',required=False,disabled=not planning,min_value=0,max_digits=14,decimal_places=2)
         self.fields['target_apsd']=forms.DecimalField(label='Зорилтот APSD',required=False,disabled=True,min_value=0,max_digits=14,decimal_places=2,widget=forms.NumberInput(attrs={'class':'costing-result'}))
         self.fields['achievement_percent']=forms.DecimalField(label='Зорилтын биелэлт %',required=False,disabled=True,max_digits=22,decimal_places=2)
-        if day in (7,14):
+        if day in CHECKPOINT_DAYS:
             self.fields['complaints_count']=forms.IntegerField(label='Гомдлын тоо',required=False,disabled=not qa,min_value=0,max_value=2147483647)
             self.fields['complaints_count'].responsible_role='QA'
         self.fields['action_plan']=forms.CharField(label='Арга хэмжээ, хариуцагч, хугацаа',required=False,disabled=not editable,widget=forms.Textarea(attrs={'rows':3}))
@@ -124,14 +136,15 @@ class CheckpointForm(forms.Form):
         self.fields['action_plan'].required=self.action_required and (editable or submission)
         for slot,key,label in checkpoint_slots(day):
             self.fields[key]=forms.FileField(label=label,required=False,disabled=not editable)
-        self.fields['sample_result'].choices=[('','---------'),('within','Тэнцсэн'),('conditional','Засвартай'),('outside','Тэнцээгүй')]
-        self.fields['sample_result'].label='Дээжийн үр дүн (Тэнцсэн / Засвартай / Тэнцээгүй)'
-        self.fields['action_plan'].label='Засвартай / Тэнцээгүй бол шалтгаан ба арга хэмжээ'
+        self.fields['sample_result'].choices=[('','---------'),('within','Шаардлага хангасан'),('conditional','Залруулах шаардлагатай'),('outside','Шаардлага хангаагүй')]
+        self.fields['sample_result'].label='Дээжийн үр дүн (Шаардлага хангасан / Залруулах шаардлагатай / Шаардлага хангаагүй)'
+        self.fields['action_plan'].label='Залруулах шаардлагатай / Шаардлага хангаагүй бол шалтгаан ба арга хэмжээ'
         self.fields['actual_writeoff_percent']=forms.DecimalField(label='Бодит акт % ба төлөв',required=False,disabled=not planning,min_value=0,max_value=100,max_digits=5,decimal_places=2)
         self.fields['promotion_period']=forms.ChoiceField(label='Урамшуулалтай хугацаа эсэх',required=False,disabled=not planning,choices=[('','---------'),('yes','Тийм'),('no','Үгүй')])
-        keys=['checked_date','sample_weight_g','sample_result','action_plan','actual_apsd','target_apsd','achievement_percent','actual_writeoff_percent','complaints_count','promotion_period','report']
+        self.fields['nps_percent']=forms.DecimalField(label='Хэрэглэгчийн сэтгэл ханамжийн оноо (NPS, %)',required=False,disabled=not editable,min_value=-100,max_value=100,max_digits=5,decimal_places=2)
+        keys=['checked_date','sample_weight_g','sample_result','action_plan','actual_apsd','target_apsd','achievement_percent','actual_writeoff_percent','complaints_count','nps_percent','promotion_period','report']
         self.order_fields(keys)
-        for index,key in enumerate(keys,1): self.fields[key].gate_number='%s.%s'%(1 if day==7 else 2,index)
+        for index,key in enumerate(keys,1): self.fields[key].gate_number='%s.%s'%(CHECKPOINT_DAYS.index(day)+1,index)
         for key in ('checked_date','sample_weight_g','sample_result','complaints_count'):
             self.fields[key].gate_required=True
             self.fields[key].required=submission
@@ -163,7 +176,7 @@ def save_checkpoint(food,user,form):
         'actor':user,'recorded_at':timezone.now(),
     }
     values['complaints_count']=data.get('complaints_count')
-    for key in ('sample_weight_g','actual_writeoff_percent','promotion_period'): values[key]=data.get(key)
+    for key in ('sample_weight_g','actual_writeoff_percent','promotion_period','nps_percent'): values[key]=data.get(key)
     LaunchCheckpoint.objects.update_or_create(development=food,day=form.day,defaults=values)
     Activity.objects.create(food=food,actor=user,text='Launch GO / Day %s / Шалгалтын мэдээлэл хадгалав' % form.day)
 
@@ -173,7 +186,7 @@ def checkpoint_cards(user,food,now=None):
     uploads=list(food.activities.filter(attachment_stage='launch').exclude(attachment=''))
     standards=list(food.activities.filter(attachment_stage='gate2',attachment_slot='G2-F13').exclude(attachment=''))
     cards=[]
-    for day in [7,14]:
+    for day in CHECKPOINT_DAYS:
         editable=can_edit_checkpoint(user,food,day,now)
         form=CheckpointForm(day=day,food=food,user=user,now=now)
         fields=[{'field':form[key], 'files':[item for item in uploads if item.attachment_slot==slot]}

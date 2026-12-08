@@ -7,8 +7,9 @@ from .gate0_rows import RowsField
 class NutritionRow(forms.Form):
     energy_kcal=forms.DecimalField(label='Ккал',min_value=0,max_digits=12,decimal_places=2)
     protein_g=forms.DecimalField(label='Уураг (г)',min_value=0,max_digits=12,decimal_places=3)
-    fat_g=forms.DecimalField(label='Өөх (г)',min_value=0,max_digits=12,decimal_places=3)
+    fat_g=forms.DecimalField(label='Тослог',min_value=0,max_digits=12,decimal_places=3)
     carbohydrates_g=forms.DecimalField(label='Нүүрс ус (г)',min_value=0,max_digits=12,decimal_places=3)
+    sugar_g=forms.DecimalField(label='Сахар (г)',min_value=0,max_digits=12,decimal_places=3)
     salt_g=forms.DecimalField(label='Давс (г)',min_value=0,max_digits=12,decimal_places=3)
 
 def cost_status(actual,limit,band):
@@ -71,7 +72,7 @@ class Gate2Form(forms.Form):
     target_keys=('day45_units_store_day','day45_writeoff_percent','day45_margin_percent','day45_change_reason')
     marketing_keys=('marketing_has_promotion','marketing_promotion','marketing_budget','marketing_start_date','marketing_end_date','marketing_channels')
     promotion_required=('marketing_promotion','marketing_budget','marketing_start_date','marketing_end_date')
-    readiness_keys=('launch_date','original_launch_date','launch_delay_days','launch_date_change_reason','allocation','first_order_units','barcode_system_registration','sku_code_requested','pos_name_price_checked','supply_readiness','cold_chain_temperature')
+    readiness_keys=('launch_date','original_launch_date','launch_delay_days','launch_date_change_reason','allocation','launch_target_apsd','first_order_units','barcode_system_registration','sku_code_requested','pos_name_price_checked','supply_readiness','cold_chain_temperature')
     readiness_required=('launch_date','allocation','first_order_units','barcode_system_registration','sku_code_requested','pos_name_price_checked','supply_readiness','cold_chain_temperature')
     label_keys=('label_allergens','nutrition_info','label_checked')
     safety_keys=('lab_results_approved_shelf_life','chemical_lab_result','approved_shelf_life_hours')
@@ -103,7 +104,7 @@ class Gate2Form(forms.Form):
     # Section 1 · Масс туршилт. Drafts may be partial; submission and approval require all of these.
     mass_trial_keys=('mass_trial_result','trial_date','trial_yield_percent','trial_taste_score',
         'quality_tolerance_baseline','quality_weight_min','quality_weight_max','unit_weight_mean',
-        'final_technology_transfer_document','technology_transfer_date')
+        'technology_transfer_date')
 
     def __init__(self,*args,food=None,submission=False,**kwargs):
         super().__init__(*args,**kwargs)
@@ -123,16 +124,15 @@ class Gate2Form(forms.Form):
         yesno=[('yes','Тийм'),('no','Үгүй')]
         passfail=[('pass','Тэнцсэн'),('fail','Тэнцээгүй')]
         # Section 1 · Масс туршилт: trial, weight and technology transfer inputs.
-        add('mass_trial_result','Масс туршилтын багц (кг)','1.1',number(0,None,3))
+        add('mass_trial_result','Үйлдвэрлэлийн туршилтын хэмжээ (ширхэг)','1.1',forms.IntegerField(min_value=0,widget=forms.NumberInput(attrs={'step':1})))
         add('trial_date','Туршилтын огноо','1.2',datefield())
         add('trial_yield_percent','Туршилтын гарц (%)','1.3',number(0,100))
         add('trial_taste_score','Амтын үнэлгээ (1–5)','1.4',number(1,5))
-        add('quality_tolerance_baseline','Жингийн зорилт (г)','1.5',number(0,None,3))
+        add('quality_tolerance_baseline','Бүтээгдэхүүний цэвэр жин (г)','1.5',number(0,None,3))
         add('quality_weight_min','Жингийн доод хязгаар (г)','1.6',number(0,None,3))
         add('quality_weight_max','Жингийн дээд хязгаар (г)','1.7',number(0,None,3))
         add('unit_weight_mean','Масс туршилтын нэгжийн дундаж жин (г)','1.8',number(0,None,3))
-        add('final_technology_transfer_document','Технологи шилжүүлэх баримтын хувилбар','1.9',text())
-        add('technology_transfer_date','Баримтын огноо','1.10',datefield())
+        add('technology_transfer_date','Баримтын огноо','1.9',datefield())
         add('recipe_change_reason','Жор өөрчилсөн шалтгаан','2.2',text())
         add('final_cogs_invoice_price','Эцсийн COGS (₮, жорын тооцооноос)','2.4',forms.CharField(disabled=True))
         add('cogs_limit','Gate 0 COGS хязгаар (₮)','2.5',forms.CharField(disabled=True))
@@ -142,11 +142,11 @@ class Gate2Form(forms.Form):
         add('front_margin_percent','Бодит үнээрх CU ашгийн хувь (%)','2.8',forms.CharField(disabled=True))
         add('margin_gap_points','CU ашгийн зорилтоос дутсан зөрүү (нэгж хувь)','2.9',forms.CharField(disabled=True))
         add('implied_vendor_margin_percent','Бодит үнээрх нийлүүлэгчийн ашгийн хувь (%)','2.10',forms.CharField(disabled=True))
-        add('invoice_price_status','Нэхэмжлэхийн үнийн төлөв (Gate 0 3.8-тай харьцуулна)','2.11',forms.CharField(disabled=True,widget=COGSStatusWidget()))
-        add('overall_cost_status','Gate 2 өртгийн нийт төлөв','2.12',forms.CharField(disabled=True,widget=COGSStatusWidget()))
+        add('invoice_price_status','Нийлүүлэх үнийн үнэлгээ','2.11',forms.CharField(disabled=True,widget=COGSStatusWidget()))
+        add('overall_cost_status','Өртгийн нэгдсэн үнэлгээ','2.12',forms.CharField(disabled=True,widget=COGSStatusWidget()))
         self.fields['overall_cost_status'].help_text+=' 2.6 ба 2.11-ийн аль муу нь. Улаан бол FFM → Merchandising Director шийднэ.'
         formulas={
-            'final_cogs_invoice_price':'Жорын COGS = орцын өртгийн нийлбэр + нэгжийн савлагаа',
+            'final_cogs_invoice_price':'Жорын COGS = орцын өртгийн нийлбэр + нэгжийн савлагаа + шошгын үнэ',
             'front_margin_percent':'(1 − Нийлүүлэгчийн нэхэмжлэхийн үнэ / НӨАТ-гүй үнэ) × 100',
             'margin_gap_points':'max(0, CU-ийн зорилтот ашгийн хувь − Бодит үнээрх CU ашгийн хувь)',
             'implied_vendor_margin_percent':'(1 − Эцсийн COGS / (Нийлүүлэгчийн нэхэмжлэхийн үнэ × (1 − Rebate (буцаан олголт) % / 100))) × 100',
@@ -173,14 +173,15 @@ class Gate2Form(forms.Form):
         add('label_allergens','Орцын жагсаалтад мэдэгдсэн харшил үүсгэгчид (MNS 6648:2016)','4.1',text())
         add('nutrition_info','Шим тэжээлийн мэдээлэл (100 г тутамд)','4.2',RowsField(NutritionRow,required=False,minimum=1 if submission else 0,complete=submission))
         add('label_checked','Шошгыг шалгасан эсэх','4.3',enum(yesno))
-        add('barcode_system_registration','Баркод','5.7',forms.CharField())
-        add('sku_code_requested','SKU код хүссэн эсэх','5.8',enum(yesno))
-        add('pos_name_price_checked','POS нэр, үнийг шалгасан эсэх','5.9',enum(yesno))
+        add('barcode_system_registration','Баркод','5.8',forms.CharField())
+        add('sku_code_requested','SKU код хүссэн эсэх','5.9',enum(yesno))
+        add('pos_name_price_checked','POS нэр, үнийг шалгасан эсэх','5.10',enum(yesno))
         add('allocation','Дэлгүүрийн тоо','5.5',integer())
-        add('first_order_units','Эхний захиалга (ширхэг)','5.6',integer())
-        add('supply_readiness','Эхний 2 долоо хоногийн түүхий эд, савлагаа бэлэн эсэх','5.10',enum(yesno))
+        add('launch_target_apsd','Зорилтот APSD','5.6',number())
+        add('first_order_units','Эхний захиалгын таамаг (ширхэг)','5.7',integer())
+        add('supply_readiness','Эхний 2 долоо хоногийн түүхий эд, савлагаа бэлэн эсэх','5.11',enum(yesno))
         temperature_choices=[('','---------'),('chilled','0–5 °C'),('frozen','−18 °C'),('ambient','өрөөний')]
-        add('cold_chain_temperature','Хадгалах температур','5.11',forms.ChoiceField(choices=temperature_choices))
+        add('cold_chain_temperature','Хадгалах температур','5.12',forms.ChoiceField(choices=temperature_choices))
         promotion_choices=[('','---------'),('discount','хөнгөлөлт'),('bogo','1+1'),('bundle','багц'),('tasting','амталгаа'),('other','бусад')]
         channel_choices=[('pop','дэлгүүрийн POP'),('social','сошиал'),('cu_app','CU апп'),('other','бусад')]
         add('marketing_has_promotion','Урамшуулал байгаа эсэх (тийм / үгүй)','6.1',enum(yesno))
@@ -195,9 +196,9 @@ class Gate2Form(forms.Form):
         add('day45_change_reason','Зорилт өөрчилсөн шалтгаан','7.4',text())
         add('original_launch_date','Gate 0 төлөвлөсөн огноо','5.2',forms.DateField(disabled=True,widget=forms.DateInput(format='%Y-%m-%d',attrs={'type':'date','class':'costing-result'})))
         self.fields['original_launch_date'].help_text+=' Gate 0 (1.6)-аас автоматаар бөглөнө.'
-        add('launch_date','Нэвтрүүлэх огноо','5.1',datefield())
+        add('launch_date','Төлөвлөсөн нэвтрүүлэх огноо','5.1',datefield())
         add('launch_delay_days','Төлөвлөгөөнөөс зөрсөн хоног (+ хойшилсон / − урагшилсан)','5.3',forms.IntegerField(disabled=True,widget=forms.NumberInput(attrs={'class':'costing-result'})))
-        self.fields['launch_delay_days'].help_text+=' Нэвтрүүлэх огноо − Gate 0 төлөвлөсөн огноо.'
+        self.fields['launch_delay_days'].help_text+=' Төлөвлөсөн нэвтрүүлэх огноо − Gate 0 төлөвлөсөн огноо.'
         add('launch_date_change_reason','Огноо өөрчилсөн шалтгаан','5.4',text())
         self.fields['launch_date_change_reason'].help_text+=' Огноо зөрвөл тайлбар оруулж болно. Талбар заавал биш.'
         from .dropdown_options import apply_options
@@ -262,7 +263,7 @@ class Gate2Form(forms.Form):
     def clean(self):
         data=super().clean()
         if self.submission:
-            for slot,message in [('G2-F5','1.11 Технологи шилжүүлэх баримт, гарын үсэгтэй файл заавал хавсаргана уу.'),('G2-F2','2.13 Нийлүүлэгчийн эцсийн үнийн саналын файл заавал хавсаргана уу.'),('G2-F3','3.4 Лабораторийн тайлангийн файл заавал хавсаргана уу.'),('G2-F6','3.6 HACCP / CCP төлөвлөгөөний файл заавал хавсаргана уу.'),('G2-F7','4.4 Шошгоны эцсийн загварын файл заавал хавсаргана уу.'),('G2-F8','4.5 Савлагааны эцсийн техникийн тодорхойлолтын файл заавал хавсаргана уу.')]:
+            for slot,message in [('G2-F5','1.10 Технологи шилжүүлэх баримт, гарын үсэгтэй файл заавал хавсаргана уу.'),('G2-F2','2.13 Нийлүүлэгчийн эцсийн үнийн саналын файл заавал хавсаргана уу.'),('G2-F3','3.4 Лабораторийн тайлангийн файл заавал хавсаргана уу.'),('G2-F6','3.6 HACCP / CCP төлөвлөгөөний файл заавал хавсаргана уу.'),('G2-F7','4.4 Шошгоны эцсийн загварын файл заавал хавсаргана уу.'),('G2-F8','4.5 Савлагааны эцсийн техникийн тодорхойлолтын файл заавал хавсаргана уу.')]:
                 if not self.food or not self.food.gate2_files.filter(slot_code=slot).exclude(file='').exists():
                     self.add_error(None,message)
         low,high=data.get('quality_weight_min'),data.get('quality_weight_max')

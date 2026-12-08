@@ -26,6 +26,18 @@ class FormNestingParser(HTMLParser):
 
 
 class Gate0PricingTests(TestCase):
+    def test_competitor_unit_accepts_short_text_and_preserves_numbers(self):
+        from .gate0 import initial_brief
+        from .gate0_rows import CompetitorRow
+        field = CompetitorRow.base_fields['weight_g']
+        self.assertEqual(field.label,'Хэмжих нэгж')
+        self.assertEqual(field.widget.input_type,'text')
+        for unit in ('250 мл','1 ширхэг','100.00'):
+            form = Gate0Form({'competitor_benchmark':[{'product':'Example','price':'2500','weight_g':unit}]})
+            self.assertTrue(form.is_valid(),form.errors)
+            save_brief(self.food,form.cleaned_data)
+            self.assertEqual(initial_brief(self.food)['competitor_benchmark'][0]['weight_g'],unit)
+
     def setUp(self):
         self.media=tempfile.TemporaryDirectory()
         self.addCleanup(self.media.cleanup)
@@ -99,7 +111,7 @@ class Gate0PricingTests(TestCase):
         for filename in ['a.jpg','b.pdf','updated.pdf']: self.assertIn(filename,html)
         download=self.client.get('/gate0/files/%s/'%replacement)
         self.assertEqual(b''.join(download.streaming_content),b'Updated B')
-        self.assertEqual(self.client.post(url,{'action':'gate0_save',prefix+'-TOTAL_FORMS':'0'}).status_code,403)
+        self.assertEqual(self.client.post(url,{'action':'gate0_save',prefix+'-TOTAL_FORMS':'0'}).status_code,302)
 
     def test_competitor_attachment_ids_are_validated_against_product_and_slot(self):
         from .gate0 import save_slot_file
@@ -138,6 +150,22 @@ class Gate0PricingTests(TestCase):
         self.client.post(url,{'action':'submit'})
         self.food.refresh_from_db()
         self.assertEqual(self.food.review_status,'manager')
+
+    def test_failed_submit_marks_each_missing_field_inline_without_notice(self):
+        complete={key:value for key,value in valid_gate0().items() if key in Gate0Form.required_keys}
+        save_brief(self.food,{**complete,'cu_margin':''})
+        response=self.client.post('/food/%s/'%self.food.pk,{'action':'submit'})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.context['gate0form'].errors['cu_margin'],['Заавал бөглөх ёстой'])
+        html=response.content.decode()
+        self.assertEqual(html.count('gate0-field--error'),1)
+        self.assertIn('Заавал бөглөх ёстой',html)
+        self.assertIn('class="submit-errors"',html)
+        self.assertNotIn('class="notice"',html)
+        self.food.refresh_from_db()
+        self.assertEqual(self.food.review_status,'draft')
+        # A plain page view shows no submit errors.
+        self.assertNotIn('Заавал бөглөх ёстой',self.client.get('/food/%s/'%self.food.pk).content.decode())
 
     def test_inline_benchmark_upload_and_history_on_creation_and_edit(self):
         response=self.client.post('/food/new/',{'G0-F2':SimpleUploadedFile('benchmark.pdf',b'original')})

@@ -31,11 +31,13 @@ class Gate3LessonsTests(TestCase):
         section=html.split('<fieldset class="gate0-identity gate3-lessons"',1)[1].split('</fieldset>',1)[0]
         self.assertIn('<legend>Шалтгаан ба сургамж</legend>',section)
         self.assertIn('Яагаад ийм үр дүн гарсан, дараа нь юуг өөрөөр хийх вэ?',section)
-        for number in ('5.1','5.2','5.3'):
+        for number in ('5.1','5.2','5.3','5.4'):
             self.assertIn('class="field-number">'+number+'</span>',section)
         for column in ('kind','what','why','tag'):
             self.assertIn('name="lesson_rows-0-'+column+'"',section)
         self.assertIn('data-add-row',section)
+        self.assertIn('name="cause_rows-0-cause"',section)
+        self.assertIn('name="cause_rows-__prefix__-evidence"',section)
         self.assertNotIn('name="lesson_card"',html)
         self.assertNotIn('name="lesson_stop"',html)
         self.assertNotIn('name="lesson_change"',html)
@@ -91,6 +93,22 @@ class Gate3LessonsTests(TestCase):
         self.assertEqual(self.client.post(self.url,payload).status_code,302)
         rows=initial_brief(self.food)['lesson_rows']
         self.assertEqual(len(rows),1);self.assertEqual(rows[0]['what'],'Use stronger packaging')
+
+    def test_cause_rows_save_edit_delete_and_validate(self):
+        payload={'action':'gate3_save','cause_rows-TOTAL_FORMS':'2',
+                 'cause_rows-0-cause':'Supply delay','cause_rows-0-evidence':'Delivery logs',
+                 'cause_rows-1-cause':'Demand','cause_rows-1-evidence':'Sales data'}
+        self.assertEqual(self.client.post(self.url,payload).status_code,302)
+        self.assertEqual(initial_brief(self.food)['cause_rows'],[
+            {'cause':'Supply delay','evidence':'Delivery logs'},{'cause':'Demand','evidence':'Sales data'}])
+        payload.update({'cause_rows-0-DELETE':'on','cause_rows-1-evidence':'Updated sales data'})
+        self.assertEqual(self.client.post(self.url,payload).status_code,302)
+        self.assertEqual(initial_brief(self.food)['cause_rows'],[{'cause':'Demand','evidence':'Updated sales data'}])
+        self.assertEqual(Gate3.objects.get(pk=self.food.pk).cause_rows.get().position,0)
+        partial={'cause_rows':[{'cause':'Draft cause'}]}
+        self.assertTrue(Gate3Form(partial,food=self.food).is_valid())
+        form=Gate3Form(partial,food=self.food,submission=True)
+        self.assertFalse(form.is_valid());self.assertIn('cause_rows',form.errors)
 
     def test_legacy_lessons_migrate_without_losing_original_text(self):
         record=Gate3.objects.create(development=self.food,lesson_card='Keep this',lesson_stop='Stop that')

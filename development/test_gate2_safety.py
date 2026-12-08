@@ -37,11 +37,10 @@ class Gate2SafetyTests(TestCase):
         self.assertEqual(positions,sorted(positions))
         self.assertIn('Батлагдсан хадгалах хугацаа (цаг)',group)
         self.assertNotIn('name="approved_shelf_life_days"',html)
-        bottom=html.split('<section class="gate0-file-slots"',1)[1]
+        self.assertNotIn('<section class="gate0-file-slots"',html)
         for slot in ('G2-F3','G2-F4','G2-F6'):
             self.assertEqual(html.count('id="file-%s"'%slot),1)
             self.assertIn('id="file-%s"'%slot,group)
-            self.assertNotIn('id="file-%s"'%slot,bottom)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
 
     def test_required_inputs_and_files_block_submission_and_approval(self):
@@ -71,7 +70,7 @@ class Gate2SafetyTests(TestCase):
             self.upload(slot)
         self.food.review_status='draft';self.food.save();save_brief(self.food,COMPLETE)
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
     def test_hours_storage_and_legacy_day_conversion(self):
         save_brief(self.food,{'approved_shelf_life_days':2})
@@ -95,7 +94,7 @@ class Gate2SafetyTests(TestCase):
         self.food.review_status='manager';self.food.save()
         html=self.client.get(self.url).content.decode()
         group=html.split('<fieldset class="gate0-identity gate2-safety"',1)[1].split('</fieldset>',1)[0]
-        self.assertNotIn('name="slot_file"',group)
+        self.assertIn('name="slot_file"',group)
         for item in self.food.gate2_files.filter(slot_code__in=('G2-F3','G2-F4','G2-F6')):
             self.assertIn(item.download_url,group)
             response=self.client.get(item.download_url)

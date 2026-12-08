@@ -30,8 +30,10 @@ class Gate0SupplyTests(TestCase):
                     self.assertEqual(html.count('id="id_%s"'%key),1)
                     positions.append(group.index('for="id_%s"'%key))
                 self.assertEqual(positions,sorted(positions))
-                self.assertEqual(form.fields['first_capacity_check'].label,'Нийлүүлэгчийн хүчин чадлын анхны үнэлгээ')
-                self.assertEqual(form.fields['capacity_units_day'].label,'Нийлүүлэгчийн хүчин чадал (ширхэг/өдөр)')
+                self.assertEqual(len(Gate0Form.supply_keys),4)
+                for key in ('moq','first_capacity_check','capacity_units_day'):
+                    self.assertNotIn(key,form.fields)
+                    self.assertNotIn('name="%s"'%key,html)
 
     def test_required_supply_fields_allow_no_and_block_missing_values_on_submit_and_approval(self):
         complete={key:value for key,value in valid_gate0().items() if key in Gate0Form.required_keys}

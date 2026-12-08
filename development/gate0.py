@@ -19,7 +19,7 @@ FIELDS = [
     ('3.5','vendor_rebate','Rebate % (0 байж болно)'),
     ('3.6','vendor_margin','Нийлүүлэгчийн ашгийн хувь'),
     ('3.7','price_excl_vat','НӨАТ-гүй үнэ (₮)'),
-    ('3.8','max_invoice_price','Нийлүүлэгчийн нэхэмжлэхийн дээд үнэ (₮)'),
+    ('3.8','max_invoice_price','Нийлүүлэгчийн нийлүүлэх дээд үнэ(₮)'),
     ('3.9','cu_total_margin','Rebate орсон CU нийт ашгийн хувь (%)'),
     ('3.10','cogs_limit','COGS-ийн дээд хязгаар'),
     ('4.1','analog_skus_sales_target','Жишиг SKU'),
@@ -34,13 +34,6 @@ FIELDS = [
     ('5.2','new_supplier','Шинэ нийлүүлэгч байгаа эсэх'),
     ('5.3','raw_materials_supply_risk','Шинэ түүхий эд байгаа эсэх'),
     ('5.4','seasonal_price_swing','Улирлын үнийн хэлбэлзэл байгаа эсэх'),
-    ('5.5','moq','Захиалгын доод хэмжээ (MOQ)'),
-    ('5.6','first_capacity_check','Нийлүүлэгчийн хүчин чадлын анхны үнэлгээ'),
-    ('5.7','capacity_units_day','Нийлүүлэгчийн хүчин чадал (ширхэг/өдөр)'),
-    ('6.1','first_food_safety_risk','Харшил үүсгэгч'),
-    ('6.2','high_risk_inputs','Өндөр эрсдэлтэй орц'),
-    ('6.3','shelf_life_hours','Хадгалах хугацаа (цаг)'),
-    ('6.4','technical_risk_measure','Шинжилгээ, хэмжилтээр шалгах технологийн эрсдэл'),
 ]
 
 FILE_SLOTS = [
@@ -89,6 +82,13 @@ def save_brief(food,data,user=None):
     from .gate_storage import save_gate
     from .target_costing import calculate,after_writeoff_margin
     payload=dict(data)
+    from .models import Gate0
+    record=Gate0.objects.filter(development=food).first()
+    if record:
+        for key in ('moq','first_capacity_check','capacity_units_day','shelf_life_hours','technical_risk_measure'):
+            payload.setdefault(key,getattr(record,key))
+        payload.setdefault('first_food_safety_risk',list(record.allergens.values_list('value',flat=True)))
+        payload.setdefault('high_risk_inputs',list(record.high_risk_inputs.values_list('value',flat=True)))
     for key,slot in [('evidence','G0-F1'),('competitor_benchmark','G0-F2'),('analog_skus_sales_target','G0-F4')]:
         if not isinstance(payload.get(key),list): continue
         payload[key]=[dict(row) if isinstance(row,dict) else row for row in payload[key]]

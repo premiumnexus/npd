@@ -10,6 +10,7 @@ from django.views.decorators.http import require_POST
 
 from .models import Food, Ingredient, Supplier, SharedDropdownOption
 from .workflow import GateAccessQuery, context
+from .dropdown_widgets import AddableSelect, AddableSelectMultiple
 
 
 @login_required
@@ -64,7 +65,7 @@ def add_dropdown_option(request):
         field = rows.row_form().fields.get(child) if isinstance(rows, RowsField) else None
     if not isinstance(field, forms.ChoiceField) or not isinstance(field.widget, forms.Select):
         return JsonResponse({'error': 'Жагсаалтын талбар олдсонгүй.'}, status=400)
-    if field.disabled or field.widget.attrs.get('data-fixed-choices'):
+    if field.disabled or field.widget.attrs.get('data-fixed-choices') or not isinstance(field.widget,(AddableSelect,AddableSelectMultiple)):
         return JsonResponse({'error': 'Энэ талбар түгжигдсэн байна.'}, status=403)
     if stage == 'gate0' and key == 'subcategory':
         if scope not in dict(form.fields['category'].choices) or not scope:

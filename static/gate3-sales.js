@@ -4,7 +4,12 @@ document.querySelectorAll('[data-gate3-review]').forEach((form) => {
   const actual = field('sales_vs_target');
   const target = field('sales_target');
   const result = field('sales_performance');
+  const writeoff = field('writeoff_percent_of_cost');
+  const profit = field('margin_after_writeoff');
   const update = () => {
+    const totalMargin = read(profit.dataset.totalMargin);
+    const actualWriteoff = writeoff.validity.valid ? read(writeoff.value) : null;
+    profit.value = totalMargin !== null && actualWriteoff !== null ? (totalMargin - actualWriteoff).toFixed(2) : '';
     const observed = actual.validity.valid ? read(actual.value) : null;
     const planned = read(target.value);
     const difference = observed !== null && planned !== null ? observed - planned : null;
@@ -17,6 +22,7 @@ document.querySelectorAll('[data-gate3-review]').forEach((form) => {
     form.dispatchEvent(new CustomEvent('gate3-status-change', {detail:{status}}));
   };
   actual.addEventListener('input', update);
+  writeoff.addEventListener('input', update);
   form.addEventListener('reset', () => setTimeout(update, 0));
   update();
 });

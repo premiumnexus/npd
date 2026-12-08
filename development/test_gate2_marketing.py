@@ -50,7 +50,7 @@ class Gate2MarketingTests(TestCase):
             self.assertIn(label,section)
         self.assertEqual(html.count('id="file-G2-F9"'),1)
         self.assertIn('id="file-G2-F9"',section)
-        self.assertNotIn('id="file-G2-F9"',html.split('<section class="gate0-file-slots"',1)[1])
+        self.assertNotIn('<section class="gate0-file-slots"',html)
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
         save_brief(self.food,PROMOTION)
         _,section=self.section()
@@ -72,7 +72,7 @@ class Gate2MarketingTests(TestCase):
             self.food.refresh_from_db();self.assertEqual(self.food.stage,'gate2',key)
         self.food.review_status='draft';self.food.save();save_brief(self.food,PROMOTION)
         self.client.post(self.url,{'action':'submit'})
-        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'qa')
+        self.food.refresh_from_db();self.assertEqual(self.food.review_status,'manager')
 
     def test_channels_persist_edit_clear_and_support_handover(self):
         data={'action':'gate2_save','marketing_has_promotion':'no','marketing_channels':['pop','cu_app']}
@@ -112,7 +112,7 @@ class Gate2MarketingTests(TestCase):
             save_slot_file(self.food,self.user,'G2-F9',SimpleUploadedFile('marketing-%s.pdf'%version,b'marketing plan'))
         self.food.review_status='manager';self.food.save()
         _,section=self.section()
-        self.assertNotIn('name="slot_file"',section)
+        self.assertIn('name="slot_file"',section)
         for item in self.food.gate2_files.filter(slot_code='G2-F9'):
             self.assertIn(item.download_url,section)
             response=self.client.get(item.download_url)

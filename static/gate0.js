@@ -26,6 +26,19 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('form').forEach(form => {
     const route=form.querySelector('[name="product_type"]');
     if (!route) return;
+    const role=form.querySelector('[name="product_role"]');
+    if(role) {
+      const toggleLto=()=>{
+        const visible=role.value.trim().toLowerCase()==='lto';
+        form.querySelectorAll('[data-lto-date]').forEach(input=>{
+          input.closest('.gate0-field').hidden=!visible;
+          input.disabled=role.disabled || !visible;
+        });
+      };
+      role.addEventListener('change',toggleLto);
+      form.addEventListener('reset',()=>setTimeout(toggleLto,0));
+      toggleLto();
+    }
     const outputs={};
     form.querySelectorAll('[data-costing-output]').forEach(input=>outputs[input.dataset.costingOutput]=input);
     if(outputs.vat_percent) {
@@ -77,4 +90,9 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }
   });
+});
+document.addEventListener('DOMContentLoaded',()=>{
+  // After a failed submit, bring the first missing field into view.
+  const first=document.querySelector('.gate0-field--error:not([hidden])');
+  if(first) first.scrollIntoView({block:'center'});
 });

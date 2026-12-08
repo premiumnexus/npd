@@ -101,7 +101,7 @@ class Gate2QualityStandardFileTests(TestCase):
         self.development.save()
         other.groups.clear()
         page = self.client.get(self.url)
-        self.assertEqual(len(page.context['checkpoint_cards']), 2)
+        self.assertEqual(len(page.context['checkpoint_cards']), 3)
         for card in page.context['checkpoint_cards']:
             self.assertEqual({item.pk for item in card['quality_standards']}, {first.pk, second.pk})
         for activity, body in [(first, b'first version'), (second, b'revised version')]:
@@ -154,30 +154,22 @@ class Gate2QualityStandardFileTests(TestCase):
         self.assertNotEqual(self.pointer(other)[0], expected[0])
 
     def test_permissions_and_review_locks_prevent_quality_pointer_changes(self):
-        self.assertEqual(self.upload().status_code, 302)
-        expected = self.pointer()
+        self.assertEqual(self.upload().status_code,302)
         self.user.groups.clear()
-        self.assertEqual(self.upload(name='blocked.pdf').status_code, 403)
-        self.user.groups.add(Group.objects.get(name='NPD / Product Developer'))
-        for status in ('manager', 'director', 'qa'):
-            self.development.review_status = status
-            self.development.save()
-            self.assertEqual(self.upload(name='locked.pdf').status_code, 403)
-        self.development.review_status = 'draft'
-        self.development.save()
-        self.assertEqual(self.upload(url=self.url + '?gate=gate0').status_code, 403)
-        self.development.stage = 'gate1'
-        self.development.save()
-        self.assertEqual(self.upload(name='wrong-stage.pdf').status_code, 403)
-        self.development.stage = 'gate2'
-        self.development.completed = True
-        self.development.save()
-        self.user.is_superuser = True
-        self.user.save()
-        self.assertEqual(self.upload(name='completed.pdf').status_code, 403)
-        self.assertEqual(self.pointer(), expected)
-        self.assertEqual(self.development.activities.filter(attachment_slot='G2-F13').count(), 1)
-        self.assertEqual(self.stored_files(), {expected[0]})
+        self.assertEqual(self.upload(name='shared-editor.pdf').status_code,302)
+        for status in ('manager','director','qa'):
+            self.development.review_status=status;self.development.save()
+            self.assertEqual(self.upload(name='review-edit.pdf').status_code,302)
+        expected=self.pointer()
+        paths=self.stored_files()
+        self.assertEqual(self.upload(url=self.url+'?gate=gate0').status_code,403)
+        self.development.stage='gate1';self.development.save()
+        self.assertEqual(self.upload(name='wrong-stage.pdf').status_code,403)
+        self.development.stage='gate2';self.development.completed=True;self.development.save()
+        self.assertEqual(self.upload(name='completed.pdf').status_code,403)
+        self.assertEqual(self.pointer(),expected)
+        self.assertEqual(self.development.activities.filter(attachment_slot='G2-F13').count(),5)
+        self.assertEqual(self.stored_files(),paths)
 
     @skipUnless(connection.vendor == 'sqlite', 'Uses a SQLite trigger to reject the pointer update.')
     def test_failed_pointer_update_rolls_back_the_quality_upload_history_record(self):

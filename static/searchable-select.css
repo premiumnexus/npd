@@ -1,0 +1,9 @@
+.searchable-select{position:relative;min-width:0}
+.searchable-select-panel{position:absolute;top:100%;left:0;right:0;z-index:20;margin-top:4px;padding:6px;border:1px solid var(--line);border-radius:6px;background:white;box-shadow:0 8px 24px rgb(0 0 0 / 12%)}
+.searchable-select-options{max-height:240px;overflow:auto}
+.searchable-select-option{padding:10px 8px;border-radius:4px;cursor:pointer;font-size:13px;overflow-wrap:anywhere}
+.searchable-select-option[aria-selected=true],.searchable-select-option:hover{background:#efe7f6;color:var(--purple)}
+.searchable-select-status{margin:6px 8px;font-size:12px;color:var(--muted)}
+.searchable-select input:focus-visible{outline:2px solid var(--purple);outline-offset:1px}
+html[data-theme=dark] .searchable-select-panel{background:#292331}
+html[data-theme=dark] .searchable-select-option[aria-selected=true],html[data-theme=dark] .searchable-select-option:hover{background:#30243e;color:var(--ink)}
