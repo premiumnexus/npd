@@ -1,0 +1,4 @@
+{% extends "admin/base.html" %}{% load static %}
+{% block title %}{{ title }} | Lime{% endblock %}
+{% block branding %}<div class="lime-admin-brand"><a href="{% url 'admin:index' %}"><img src="{% static 'lime-mark.svg' %}" alt="" width="34" height="34"><span>Lime<span class="lime-admin-dot">.</span></span></a><span class="lime-admin-caption">Удирдлагын самбар</span></div>{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% static 'lime-admin.css' %}?v=1">{% endblock %}

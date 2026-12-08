@@ -1,1 +1,50 @@
-{% load static %}<!doctype html><html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}"><title>CU Food · Бүтээгдэхүүн хөгжүүлэлт</title><script src="{% static 'theme.js' %}?v=round-toggle-2"></script><link rel="stylesheet" href="{% static 'app.css' %}?v=launch-nps-1"><script src="{% static 'gate0.js' %}?v=submit-errors-1" defer></script><script src="{% static 'dropdown-options.js' %}?v=external-form-2" defer></script><script src="{% static 'multiselect.js' %}?v=fixed-complaint-choices-1" defer></script></head><body class="{% block body_class %}{% endblock %}">{% if user.is_authenticated %}<aside><a class="brand" href="/"><img class="brand-logo" src="{% static 'cu-logo-main.png' %}" alt="CU" width="986" height="607"><span>NPD</span></a><div class="workspace">БҮТЭЭГДЭХҮҮН ХӨГЖҮҮЛЭЛТ</div><nav><a href="/" class="{% if request.path == '/' %}active{% endif %}">◫ &nbsp; Хөгжүүлэлт</a><a href="/ingredients/">▤ &nbsp; Орц</a><a href="/suppliers/">◇ &nbsp; Нийлүүлэгчид</a><a href="{% url 'recipes' %}" class="{% if request.path == '/recipes/' %}active{% endif %}">&#9776; &nbsp; &#1046;&#1086;&#1088;</a><a href="{% url 'lessons' %}" class="{% if request.path == '/lessons/' %}active{% endif %}">&#10023; &nbsp; &#1057;&#1091;&#1088;&#1075;&#1072;&#1084;&#1078;</a>{% if user.is_authenticated and user.is_staff %}<a href="{% url 'admin:index' %}">&#9881; &nbsp; Удирдлагын самбар</a>{% endif %}</nav><div class="sidefoot"><div class="avatar">{{ user.username|first|upper }}</div><div>{{ user.username }}<small>CU хөгжүүлэлтийн баг</small></div></div></aside>{% endif %}<div class="main{% if not user.is_authenticated %} main--guest{% endif %}"><header><span>Ажлын талбар <span class="muted">/ Хоол хөгжүүлэлт</span></span><div class="header-right"><button type="button" class="secondary theme-toggle" data-theme-toggle aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode"><svg class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="theme-toggle-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></g><g class="theme-toggle-moon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></g></svg></button><span class="dot"></span>{% if user.is_authenticated %}<form method="post" action="/logout/">{% csrf_token %}<button class="link">Гарах</button></form>{% endif %}</div></header><main>{% for message in messages %}<div class="notice">{{ message }}</div>{% endfor %}{% block content %}{% endblock %}</main>{% block footer %}<footer>CU NPD <span>Анхны санаанаас хэрэглэгчийн дуртай бүтээгдэхүүн хүртэл.</span></footer>{% endblock %}</div></body></html>
+{% load static %}<!doctype html>
+<html lang="mn">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183d32">
+  <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}?v=lime-1">
+  <title>Lime · Бүтээгдэхүүн хөгжүүлэлт</title>
+  <script src="{% static 'theme.js' %}?v=round-toggle-2"></script>
+  <link rel="stylesheet" href="{% static 'app.css' %}?v=launch-nps-1">
+  <link rel="stylesheet" href="{% static 'lime.css' %}?v=2">
+  <script src="{% static 'gate0.js' %}?v=submit-errors-1" defer></script>
+  <script src="{% static 'dropdown-options.js' %}?v=external-form-2" defer></script>
+  <script src="{% static 'multiselect.js' %}?v=fixed-complaint-choices-1" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <a class="skip-link" href="#main-content">Үндсэн агуулга руу</a>
+  {% if user.is_authenticated %}
+  <aside class="app-sidebar">
+    <a class="brand" href="/" aria-label="Lime · Нүүр хуудас"><img class="lime-mark" src="{% static 'lime-mark.svg' %}" alt="" width="42" height="42"><span class="lime-wordmark">Lime<span class="brand-period">.</span></span></a>
+    <div class="workspace">БҮТЭЭГДЭХҮҮН ХӨГЖҮҮЛЭЛТ</div>
+    <nav class="sidebar-nav" aria-label="Үндсэн цэс">
+      <a href="/" class="{% if request.path == '/' or '/food/' in request.path %}active{% endif %}" {% if request.path == '/' %}aria-current="page"{% elif '/food/' in request.path %}aria-current="location"{% endif %}>{% include 'ui_icon.html' with name='grid' %}<span>Хөгжүүлэлт</span></a>
+      <a href="/ingredients/" class="{% if request.path == '/ingredients/' %}active{% endif %}" {% if request.path == '/ingredients/' %}aria-current="page"{% endif %}>{% include 'ui_icon.html' with name='leaf' %}<span>Орц</span></a>
+      <a href="/suppliers/" class="{% if request.path == '/suppliers/' %}active{% endif %}" {% if request.path == '/suppliers/' %}aria-current="page"{% endif %}>{% include 'ui_icon.html' with name='suppliers' %}<span>Нийлүүлэгчид</span></a>
+      <a href="{% url 'recipes' %}" class="{% if request.path == '/recipes/' %}active{% endif %}" {% if request.path == '/recipes/' %}aria-current="page"{% endif %}>{% include 'ui_icon.html' with name='book' %}<span>Жор</span></a>
+      <a href="{% url 'lessons' %}" class="{% if request.path == '/lessons/' %}active{% endif %}" {% if request.path == '/lessons/' %}aria-current="page"{% endif %}>{% include 'ui_icon.html' with name='spark' %}<span>Сургамж</span></a>
+      {% if user.is_staff %}<a href="{% url 'admin:index' %}">{% include 'ui_icon.html' with name='settings' %}<span>Удирдлагын самбар</span></a>{% endif %}
+    </nav>
+    <div class="sidebar-note"><span class="sidebar-note-dot"></span>Санаанаас бүтээгдэхүүн хүртэл.</div>
+    <div class="sidefoot"><div class="avatar">{{ user.username|first|upper }}</div><div class="sidefoot-user">{{ user.get_full_name|default:user.username }}<small>Lime ажлын талбар</small></div></div>
+  </aside>
+  {% endif %}
+  <div class="main{% if not user.is_authenticated %} main--guest{% endif %}">
+    <header class="app-header">
+      {% if user.is_authenticated %}<div class="header-location"><span class="header-workspace">Ажлын талбар</span><span class="header-divider">/</span><span>{% if view_stage_label %}{{ view_stage_label }}{% else %}Бүтээгдэхүүн хөгжүүлэлт{% endif %}</span></div>
+      {% else %}<a class="guest-brand" href="/"><img src="{% static 'lime-mark.svg' %}" alt="" width="30" height="30">Lime<span>.</span></a>{% endif %}
+      <div class="header-right">
+        <button type="button" class="secondary theme-toggle" data-theme-toggle aria-label="Dark mode" aria-pressed="false" title="Switch to dark mode"><svg class="theme-toggle-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><g class="theme-toggle-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></g><g class="theme-toggle-moon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z"/></g></svg></button>
+        {% if user.is_authenticated %}<span class="header-separator"></span><form method="post" action="/logout/">{% csrf_token %}<button class="link logout-button">{% include 'ui_icon.html' with name='logout' %}<span>Гарах</span></button></form>{% endif %}
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1">
+      {% for message in messages %}<div class="notice">{{ message }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+    </main>
+    {% block footer %}<footer><span class="footer-brand">Lime<span class="brand-period">.</span></span><span>Анхны санаанаас хэрэглэгчийн дуртай бүтээгдэхүүн хүртэл.</span></footer>{% endblock %}
+  </div>
+</body>
+</html>
