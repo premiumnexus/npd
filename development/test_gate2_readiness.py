@@ -45,7 +45,8 @@ class Gate2ReadinessTests(TestCase):
         self.assertNotIn('name="delivery_slot"',html)
         self.assertNotIn('id="file-G2-F10"',html)
         self.assertNotIn('delivery_slot',form.fields)
-        self.assertNotIn('data-option-field="cold_chain_temperature"',section)
+        self.assertIn('data-option-field="cold_chain_temperature"',section)
+        self.assertIn('+ Нэмэх',str(form['cold_chain_temperature']))
         parser=FormNestingParser();parser.feed(html);self.assertFalse(parser.nested)
 
     def test_launch_target_apsd_saves_and_validates(self):

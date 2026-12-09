@@ -189,7 +189,7 @@ class Gate2Form(forms.Form):
         add('marketing_budget','Урамшууллын төсөв (₮)','6.3',number())
         add('marketing_start_date','Маркетинг эхлэх огноо','6.4',datefield())
         add('marketing_end_date','Маркетинг дуусах огноо','6.5',datefield())
-        add('marketing_channels','Маркетингийн сувгууд','6.6',forms.MultipleChoiceField(choices=channel_choices,widget=forms.CheckboxSelectMultiple))
+        add('marketing_channels','Маркетингийн сувгууд','6.6',forms.MultipleChoiceField(choices=channel_choices,widget=forms.SelectMultiple(attrs={'data-multiselect':True})))
         add('day45_units_store_day','Зорилтот APSD','7.1',number())
         add('day45_writeoff_percent','45 хоногийн акт %','7.2',number(0,100))
         add('day45_margin_percent','45 хоногийн актын дараах ашиг %','7.3',forms.DecimalField(max_digits=14,decimal_places=2))
@@ -216,9 +216,6 @@ class Gate2Form(forms.Form):
             field.required=submission and promotion
             field.help_text+=' 6.1 Тийм бол заавал бөглөнө.'
         self.legacy_marketing_channels=self.initial.get('marketing_plan') or ''
-        # Storage temperature has exactly the three supported conditions.
-        self.fields['cold_chain_temperature'].widget=forms.Select()
-        self.fields['cold_chain_temperature'].choices=temperature_choices
         for key in self.readiness_required:
             self.fields[key].gate_required=True
             self.fields[key].required=submission

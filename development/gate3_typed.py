@@ -107,7 +107,7 @@ def derived_values(food,data):
     result['day14_sample_within_tolerance']=checkpoints.get(14,'')
     sample_labels={'within':'Тэнцсэн','conditional':'Засвартай','outside':'Тэнцээгүй','yes':'Тэнцсэн','no':'Тэнцээгүй'}
     samples={item.day:sample_labels.get(item.sample_result or item.within_tolerance,'Бүртгэгдээгүй') for item in records}
-    result['sample_results']='Day 7: %s\nDay 14: %s' % (samples.get(7,'Бүртгэгдээгүй'),samples.get(14,'Бүртгэгдээгүй'))
+    result['sample_results']='\n'.join('Day %s: %s' % (day,samples.get(day,'Бүртгэгдээгүй')) for day in (7,14,30))
     slots=set(food.activities.exclude(attachment='').values_list('attachment_slot',flat=True)) if food else set()
     if food:
         slots.update(food.gate2_files.exclude(file='').values_list('slot_code',flat=True))
@@ -206,7 +206,7 @@ class Gate3Form(forms.Form):
         add('availability','Бараагүй байсан дэлгүүр-хоног (%)','2.8',forms.CharField(max_length=200))
         self.fields['availability'].help_text+=' Энэ нь бараа тасарсан дэлгүүр-хоногийн хувь юм.'
         add('actual_store_count','Хамрагдсан дэлгүүрийн бодит тоо','2.9',forms.IntegerField(min_value=0,max_value=2147483647))
-        add('sample_results','Day 7 ба Day 14 дээжийн үр дүн','3.1',forms.CharField(disabled=True,widget=forms.Textarea(attrs={'rows':2})))
+        add('sample_results','Day 7, Day 14 ба Day 30 дээжийн үр дүн','3.1',forms.CharField(disabled=True,widget=forms.Textarea(attrs={'rows':3})))
         self.fields['sample_results'].help_text+=' Launch GO хяналтын цэгээс автоматаар авна.'
         add('complaints','Гомдлын тоо (нэвтрүүлснээс хойш 45 хоног)','3.2',forms.IntegerField(min_value=0))
         self.fields['complaints'].gate_required=True

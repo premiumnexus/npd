@@ -85,10 +85,18 @@ class Gate3QualityTests(TestCase):
     def test_sample_results_copy_launch_statuses_and_ignore_posted_override(self):
         LaunchCheckpoint.objects.create(development=self.food,day=7,sample_result='conditional')
         LaunchCheckpoint.objects.create(development=self.food,day=14,sample_result='outside')
+        LaunchCheckpoint.objects.create(development=self.food,day=30,sample_result='within')
         form=Gate3Form({'sample_results':'Forged'},food=self.food)
         self.assertTrue(form.is_valid(),form.errors)
-        self.assertEqual(form.cleaned_data['sample_results'],'Day 7: Засвартай\nDay 14: Тэнцээгүй')
+        self.assertEqual(form.cleaned_data['sample_results'],'Day 7: Засвартай\nDay 14: Тэнцээгүй\nDay 30: Тэнцсэн')
         self.assertTrue(form.fields['sample_results'].disabled)
+        self.assertContains(self.client.get(self.url),'Day 7, Day 14 ба Day 30 дээжийн үр дүн')
+        self.assertContains(self.client.get(self.url),'Day 30: Тэнцсэн')
+
+    def test_missing_day30_sample_is_shown_as_unrecorded(self):
+        LaunchCheckpoint.objects.create(development=self.food,day=7,sample_result='within')
+        form=Gate3Form(food=self.food)
+        self.assertEqual(form.initial['sample_results'],'Day 7: Тэнцсэн\nDay 14: Бүртгэгдээгүй\nDay 30: Бүртгэгдээгүй')
 
     def test_retired_values_and_files_retained_and_register_upload_available(self):
         Gate3.objects.create(development=self.food,complaint_type='Old detailed notes',customer_feedback='4.5')
