@@ -56,10 +56,26 @@ class SharedDropdownTests(SharedDropdownTestCase):
         self.assertIn(('Pending','Pending'),MaterialRow().fields['spec_written'].choices)
         form=Gate1Form({'raw_material_spec_price_moq_second_source-TOTAL_FORMS':'1','raw_material_spec_price_moq_second_source-0-spec_written':'Pending'})
         self.assertTrue(form.is_valid(),form.errors)
-        for stage,field in (('gate2','cold_chain_temperature'),('gate3','root_cause')):
-            self.food.stage=stage;self.food.save()
-            self.assertEqual(self.add(stage=stage,field=field,food=self.food.pk,label='Unsupported option').status_code,403)
+        self.food.stage='gate3';self.food.save()
+        self.assertEqual(self.add(stage='gate3',field='root_cause',food=self.food.pk,label='Unsupported option').status_code,403)
         self.assertFalse(SharedDropdownOption.objects.filter(label='Unsupported option').exists())
+
+    def test_gate2_temperature_can_be_added_saved_and_reused(self):
+        from .gate2 import initial_brief
+        from .gate2_typed import Gate2Form
+        self.food.stage='gate2';self.food.save()
+        response=self.add(stage='gate2',field='cold_chain_temperature',food=self.food.pk,label='2–8 °C')
+        self.assertEqual(response.status_code,201)
+        value=response.json()['value']
+        result=self.client.post('/food/%s/'%self.food.pk,{'action':'gate2_save','cold_chain_temperature':value})
+        self.assertEqual(result.status_code,302)
+        self.assertEqual(initial_brief(self.food)['cold_chain_temperature'],value)
+        page=self.client.get(result.url)
+        self.assertContains(page,'<option value="2–8 °C" selected>2–8 °C</option>',html=True)
+        other_food=Food.objects.create(name='Another product',owner=self.user,stage='gate2')
+        form=Gate2Form({'cold_chain_temperature':value},food=other_food)
+        self.assertTrue(form.is_valid(),form.errors)
+        self.assertEqual(self.add(stage='gate2',field='cold_chain_temperature',food=self.food.pk,label='2–8 °C').status_code,200)
 
     def test_permissions_and_locked_fields(self):
         self.assertEqual(self.add(stage='gate2',field='label_checked',food=self.food.pk).status_code,403)

@@ -1,3 +1,4 @@
+import json
 import tempfile
 from importlib import import_module
 from types import SimpleNamespace
@@ -45,7 +46,12 @@ class Gate2MarketingTests(TestCase):
         self.assertEqual(section.count('aria-label="Заавал бөглөх" hidden'),4)
         for key in Gate2Form.marketing_keys:
             if key!='marketing_channels': self.assertEqual(html.count('name="%s"'%key),1)
-        self.assertEqual(section.count('name="marketing_channels"'),4)
+        self.assertEqual(section.count('name="marketing_channels"'),1)
+        channels=Gate2Form(food=self.food)['marketing_channels']
+        self.assertIn('multiple',str(channels))
+        self.assertIn('data-multiselect',str(channels))
+        self.assertIn('data-option-field="marketing_channels"',str(channels))
+        self.assertIn('+ Нэмэх',str(channels))
         for label in ('дэлгүүрийн POP','сошиал','CU апп','бусад','хөнгөлөлт','1+1','багц','амталгаа'):
             self.assertIn(label,section)
         self.assertEqual(html.count('id="file-G2-F9"'),1)
@@ -85,6 +91,22 @@ class Gate2MarketingTests(TestCase):
         self.assertEqual(self.client.post(self.url,{'action':'gate2_save','marketing_has_promotion':'no'}).status_code,302)
         self.assertEqual(initial_brief(self.food)['marketing_channels'],[])
         self.assertEqual(Gate3Form(food=self.food).initial['handover_marketing_plan'],'no')
+
+    def test_custom_channels_can_be_added_and_saved_with_existing_selections(self):
+        response=self.client.post('/api/dropdown-options/',json.dumps({
+            'stage':'gate2','field':'marketing_channels','food':self.food.pk,'label':'Имэйл',
+        }),content_type='application/json')
+        self.assertEqual(response.status_code,201)
+        value=response.json()['value']
+        data={'action':'gate2_save','marketing_channels':['pop',value]}
+        self.assertEqual(self.client.post(self.url,data).status_code,302)
+        self.assertEqual(initial_brief(self.food)['marketing_channels'],['pop',value])
+        html,_=self.section()
+        self.assertIn('<option value="pop" selected>',html)
+        self.assertIn('<option value="Имэйл" selected>',html)
+        form=Gate2Form({'marketing_channels':['social',value]})
+        self.assertTrue(form.is_valid(),form.errors)
+        self.assertEqual(form.cleaned_data['marketing_channels'],['social',value])
 
     def test_invalid_choices_budget_and_date_order(self):
         for key,value in [('marketing_has_promotion','maybe'),('marketing_promotion','unknown'),('marketing_budget','-1'),('marketing_channels',['unknown']),('marketing_end_date','2027-04-01')]:
