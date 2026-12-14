@@ -20,7 +20,7 @@ Connection, TLS and authentication with the existing PP credential were verified
 
 ```ini
 EMAIL_NOTIFICATIONS_ENABLED=1
-APPLICATION_BASE_URL=http://10.10.90.34:8000
+APPLICATION_BASE_URL=https://lime.cumongol.mn
 EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
 EMAIL_HOST=<your SMTP hostname>
 EMAIL_PORT=587

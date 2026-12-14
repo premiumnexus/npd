@@ -68,7 +68,7 @@ def _mail_setting(name, default):
 
 
 EMAIL_NOTIFICATIONS_ENABLED = _mail_setting('EMAIL_NOTIFICATIONS_ENABLED', '0') == '1'
-APPLICATION_BASE_URL = _mail_setting('APPLICATION_BASE_URL', 'http://localhost:8000').rstrip('/')
+APPLICATION_BASE_URL = _mail_setting('APPLICATION_BASE_URL', 'https://lime.cumongol.mn').rstrip('/')
 EMAIL_BACKEND = _mail_setting('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
 EMAIL_HOST = _mail_setting('EMAIL_HOST', '')
 EMAIL_PORT = int(_mail_setting('EMAIL_PORT', '587'))

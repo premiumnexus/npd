@@ -19,7 +19,7 @@ services:
       DB_PORT: "5432"
       DB_SSLMODE: disable
       EMAIL_NOTIFICATIONS_ENABLED: "${EMAIL_NOTIFICATIONS_ENABLED:-0}"
-      APPLICATION_BASE_URL: "${APPLICATION_BASE_URL:-http://localhost:8000}"
+      APPLICATION_BASE_URL: "${APPLICATION_BASE_URL:-https://lime.cumongol.mn}"
       EMAIL_BACKEND: "${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}"
       EMAIL_HOST: "${EMAIL_HOST:-}"
       EMAIL_PORT: "${EMAIL_PORT:-587}"

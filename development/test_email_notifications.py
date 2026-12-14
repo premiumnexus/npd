@@ -19,7 +19,7 @@ from .workflow import APPROVAL_ROLES, DIRECTOR, required_approval_roles, transit
     EMAIL_NOTIFICATIONS_ENABLED=True,
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     DEFAULT_FROM_EMAIL='notifications@example.com',
-    APPLICATION_BASE_URL='http://10.10.90.34:8000',
+    APPLICATION_BASE_URL='https://lime.cumongol.mn',
     EMAIL_USE_TLS=True,
     EMAIL_USE_SSL=False,
 )
@@ -50,7 +50,7 @@ class EmailNotificationTests(TestCase):
             self.assertEqual(set(messages.values_list('recipient', flat=True)), {
                 self.approvers[role].email for role in required_approval_roles(stage)})
             self.assertIn('Your approval is required', messages.first().body)
-            self.assertIn('http://10.10.90.34:8000/food/%s/' % self.food.pk, messages.first().body)
+            self.assertIn('https://lime.cumongol.mn/food/%s/' % self.food.pk, messages.first().body)
         self.assertFalse(hasattr(mail, 'outbox') and mail.outbox)
 
     def test_invalid_real_gate_submission_does_not_queue(self):
