@@ -62,6 +62,8 @@ docker compose down
 
 No `.env` file is required for local use. To customize settings, copy `.env.example` to `.env` and edit `DB_NAME`, `DB_USER`, `DB_PASSWORD` and `SECRET_KEY`. Compose reads `.env` for substitution and always connects the app to the `db` service on port 5432. Set `WEB_PORT=8001` in `.env` if host port 8000 is already in use, then open http://127.0.0.1:8001. Database initialization settings apply when the database volume is first created; editing credentials later does not change the existing PostgreSQL account.
 
+For `https://lime.cumongol.mn`, set `ALLOWED_HOSTS=lime.cumongol.mn,10.10.90.34,localhost,127.0.0.1`, `CSRF_TRUSTED_ORIGINS=https://lime.cumongol.mn`, and `APPLICATION_BASE_URL=https://lime.cumongol.mn` in the server's `.env`. After deploying the updated code and Compose file, run `docker compose --profile email up -d --build web email_worker` to recreate the web and email services with those settings. A container restart alone does not reload changed Compose environment variables. The existing HTTPS proxy must preserve the browser's Host header. Trusted origins allow forms submitted through that HTTPS origin even when the Django upstream receives HTTP.
+
 This Compose setup is for local development: it uses Django's development server, `DEBUG=1` and local default credentials, exposes the website only on this computer, and keeps PostgreSQL off host ports. Production requires the deployment changes described below. Containers have not been built or started in this workspace because Docker is not installed.
 
 Useful checks against the running PostgreSQL stack:
