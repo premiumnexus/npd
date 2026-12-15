@@ -19,7 +19,7 @@ from .workflow import APPROVAL_ROLES, DIRECTOR, required_approval_roles, transit
     EMAIL_NOTIFICATIONS_ENABLED=True,
     EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
     DEFAULT_FROM_EMAIL='notifications@example.com',
-    APPLICATION_BASE_URL='https://lime.cumongol.mn',
+    APPLICATION_BASE_URL='http://10.10.90.34:8000',
     EMAIL_USE_TLS=True,
     EMAIL_USE_SSL=False,
 )

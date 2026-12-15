@@ -8,7 +8,6 @@ from django.core.exceptions import ValidationError
 from django.core.mail import EmailMessage
 from django.core.validators import validate_email
 from django.db import connection
-from django.urls import reverse
 from django.utils import timezone
 
 from .db import write_transaction
@@ -40,7 +39,7 @@ def queue_gate_notifications(event):
                 stage_labels[event.from_stage], stage_labels[event.to_stage])
     else:
         return
-    url = settings.APPLICATION_BASE_URL + reverse('detail', args=[food.pk])
+    url = 'https://lime.cumongol.mn/food/%s/' % food.pk
     body = 'Product: %s\nProcess ID: %s\nGate: %s\n\n%s\n\nOpen process: %s\n' % (
         food.name, food.pk, stage_labels[event.to_stage], message, url)
     # User.email is the email field under Django admin's personal information.

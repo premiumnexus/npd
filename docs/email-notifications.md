@@ -32,7 +32,7 @@ EMAIL_TIMEOUT=10
 DEFAULT_FROM_EMAIL=<sender email address authorized by your SMTP service>
 ```
 
-For implicit SSL on port 465, set `EMAIL_USE_TLS=0` and `EMAIL_USE_SSL=1`. For an approved internal relay without encryption, set both to `0` and use its assigned port. Keep credentials out of source control. Configure `APPLICATION_BASE_URL` to the address recipients actually use.
+For implicit SSL on port 465, set `EMAIL_USE_TLS=0` and `EMAIL_USE_SSL=1`. For an approved internal relay without encryption, set both to `0` and use its assigned port. Keep credentials out of source control. The email's Open process link is fixed to `https://lime.cumongol.mn/food/<process-id>/` and does not use `APPLICATION_BASE_URL`. Links in already queued emails are unchanged.
 
 Notifications are disabled by default. Disabled events are not queued or backfilled when enabled later. Both the enabled flag and a running worker are required for delivery.
 
